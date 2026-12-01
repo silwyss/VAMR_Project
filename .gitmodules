@@ -1,3 +1,6 @@
 [submodule "third_party/EI-Nexus"]
 	path = third_party/EI-Nexus
 	url = https://github.com/ZhonghuaYi/EI-Nexus_official
+[submodule "third_party/rpg_e2vid"]
+	path = third_party/rpg_e2vid
+	url = https://github.com/uzh-rpg/rpg_e2vid
