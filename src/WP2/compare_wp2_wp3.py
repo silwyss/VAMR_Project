@@ -10,7 +10,7 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import numpy as np
 
-from src.constants import EVAL_RECALL_THRESHOLDS, OUTPUT_DIR
+from src.constants import EVAL_RECALL_THRESHOLDS, OUTPUT_DIR, SPEED_BINS
 
 WP2_DIR = OUTPUT_DIR / 'WP2' / 'localization'
 WP3_DIR = OUTPUT_DIR / 'WP3' / 'localization'
@@ -174,11 +174,7 @@ def plot_speed_breakdown():
         ('WP3 EI-Nexus (Oracle)', '#ff7f0e', load_csv(WP3_DIR, 'E1_events_40ms_MVSEC_SP_LG_spmap')),
         ('WP3 EI-Nexus (EI-Ret.)', '#fdae6b', load_csv(WP3_DIR, 'E1_events_40ms_MVSEC_SP_LG_spmap_einexus')),
     ]
-    speeds = np.array([r['speed_deg_s'] for r in runs[0][2]])
-    e = np.percentile(speeds, [100 / 3, 200 / 3])
-    groups = [(f'Slow\n(<{e[0]:.0f}°/s)', -np.inf, e[0]),
-              (f'Medium\n({e[0]:.0f}–{e[1]:.0f}°/s)', e[0], e[1]),
-              (f'Fast\n(≥{e[1]:.0f}°/s)', e[1], np.inf)]
+    groups = [(f'{label}°/s', lo, hi) for label, lo, hi in SPEED_BINS]
 
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10.5, 4.0))
     x, w = np.arange(len(groups)), 0.15

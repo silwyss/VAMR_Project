@@ -39,3 +39,6 @@ EVAL_RECALL_THRESHOLDS = ((0.02, 2.0), (0.05, 5.0), (0.10, 10.0)) # (metres, deg
 EVAL_FAST_MOTION_DEG_S = 90.0 # frames rotating faster than this count as "fast motion" in the slow/fast split
 EVAL_RPE_DELTA = 10           # keyframe distance for the relative pose error (drift)
 EVAL_MAP_CROP_RADIUS_M = 0.7 # horizontal radius around the scene centre shown in the zoomed map figure
+
+
+SPEED_BINS = [("<30", 0, 30), ("30-60", 30, 60), ("60-120", 60, 120), (">=120", 120, float("inf"))]

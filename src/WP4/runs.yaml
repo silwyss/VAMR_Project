@@ -1,0 +1,52 @@
+reference:
+  sequence: peanuts_light
+  map: sp
+  map_stride: 1
+  n_queries: 100
+  window_ms: 40
+  wp2: "E2VID, --e2vid-steps 4 (window split into 4 chunks fed sequentially)"
+  wp3: "EI-Nexus MVSEC_SP_LG (default --variant), voxel grid binned by timestamp"
+  pose_solver: "3 keyframes, RANSAC 4 px, min 12 inliers, lift radius 0.5 px (sp default)"
+  flicker_filter: none
+
+metrics:
+  main: [5, 5]
+  also: [[2, 2], [10, 10]]
+  failure: "position error > 5 cm OR rotation error > 5 deg"
+  do_not_use: success
+
+retrieval_modes:
+  oracle: {wp2: oracle, wp3: oracle}
+  realistic: {wp2: netvlad, wp3: einexus}
+
+speed_bins_deg_s: [0, 30, 60, 120, .inf]
+
+noise_level:
+  repeats: 3
+  result: "fully deterministic: identical per-query matches, inliers and errors in all 3 repeats"
+  consequence: "one run per setting is enough"
+  significance: "n = 100 queries -> 1 query = 1 pp, about +-1.5 pp at 98% recall; differences < ~5 queries are not significant"
+
+output_dirs:
+  src.WP2.run_localization: outputs/WP2/localization
+  src.WP3.run_localization: outputs/WP3/localization
+
+runs:
+  # upper reference: ordinary frames as queries
+  - {name: wp2_rgb_oracle_spmap,    script: src.WP2.run_localization, args: {mode: rgb, retrieval: oracle, map: sp}}
+  - {name: wp2_rgb_netvlad_spmap,   script: src.WP2.run_localization, args: {mode: rgb, retrieval: netvlad, map: sp}}
+
+  # WP2 reference: events -> E2VID -> hloc
+  - {name: wp2_e2vid_40ms_s4_oracle_spmap,  script: src.WP2.run_localization, args: {mode: e2vid, window-ms: 40, e2vid-steps: 4, retrieval: oracle,  map: sp}}
+  - {name: wp2_e2vid_40ms_s4_netvlad_spmap, script: src.WP2.run_localization, args: {mode: e2vid, window-ms: 40, e2vid-steps: 4, retrieval: netvlad, map: sp}}
+
+  # WP3 reference: EI-Nexus direct event-image matching
+  - {name: E1_events_40ms_MVSEC_SP_LG_spmap,         script: src.WP3.run_localization, args: {mode: events, window-ms: 40, retrieval: oracle,  map: sp}}
+  - {name: E1_events_40ms_MVSEC_SP_LG_spmap_einexus, script: src.WP3.run_localization, args: {mode: events, window-ms: 40, retrieval: einexus, map: sp}}
+
+  # --- Step 3 (window length), Step 4 (representation), Step 5 (speed), Step 6 (dark) go below ---
+  # Copy a reference line, change ONE arg, give it a new name. Examples (uncomment to use):
+  # - {name: wp4_wp3_w10_oracle,      script: src.WP3.run_localization, args: {mode: events, window-ms: 10, retrieval: oracle, map: sp}}
+  # - {name: wp4_wp2_w10_oracle,      script: src.WP2.run_localization, args: {mode: e2vid,  window-ms: 10, e2vid-steps: 4, retrieval: oracle, map: sp}}
+  # - {name: wp4_wp3_ranktime_oracle, script: src.WP3.run_localization, args: {mode: events, window-ms: 40, retrieval: oracle, map: sp, rank-time: true}}
+  # - {name: wp4_wp2_s1_oracle,       script: src.WP2.run_localization, args: {mode: e2vid,  window-ms: 40, e2vid-steps: 1, retrieval: oracle, map: sp}}

@@ -19,7 +19,7 @@ import numpy as np
 import torch
 from scipy.spatial.transform import Rotation
 
-from src.constants import EVAL_RECALL_THRESHOLDS, OUTPUT_DIR, ROOT_DIR, SFM_GT_MAP
+from src.constants import EVAL_RECALL_THRESHOLDS, OUTPUT_DIR, ROOT_DIR, SFM_GT_MAP, SPEED_BINS
 from src.WP3.events import EventReader, EventWindow, event_count_image, flicker_phase_gate, voxel_grid
 from src.WP3.geometry import FrameData, VirtualCamera, pose_error
 from src.WP3.localize import PnP, MapIndex, collect_correspondences
@@ -62,10 +62,7 @@ def summarise(rows, thresholds=EVAL_RECALL_THRESHOLDS) -> str:
         return n, len(ok) / n, (np.median(pe) if len(pe) else np.nan), (np.median(re_) if len(re_) else np.nan), rec, \
             np.median([r['num_2d3d'] for r in sel]), np.median([r['num_inliers'] for r in sel])
 
-    speeds = np.array([r['speed_deg_s'] for r in rows])
-    e = np.percentile(speeds, [100 / 3, 200 / 3])
-    groups = [('all', -np.inf, np.inf), (f'slow <{e[0]:.0f} deg/s', -np.inf, e[0]),
-              (f'medium', e[0], e[1]), (f'fast >={e[1]:.0f} deg/s', e[1], np.inf)]
+    groups = [('all', -np.inf, np.inf)] + [(f'{label} deg/s', lo, hi) for label, lo, hi in SPEED_BINS]
     keys = [f'{m * 100:g}cm/{d:g}deg' for m, d in thresholds]
     lines = ['| subset | n | success | median pos err | median rot err | ' + ' | '.join(f'recall {k}' for k in keys)
              + ' | 2D-3D (median) | inliers (median) |', '|' + '---|' * (7 + len(keys))]
