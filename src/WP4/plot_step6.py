@@ -1,3 +1,15 @@
+"""Step 6 plots: day map, night query (peanuts_light map, peanuts_dark queries).
+
+    python -m src.WP4.summarize      (first: copies per-query results to outputs/WP4/runs/)
+    python -m src.WP4.plot_step6
+
+Writes outputs/WP4/figures/:
+    step6_data.png            speed, map gap and events per 40 ms window: light vs dark queries
+    step6_light_vs_dark.png   recall per method, light vs dark (oracle | realistic retrieval)
+    step6_gap.png             recall vs viewpoint gap (distance/5 cm + angle/5 deg): dark queries vs light
+                              queries on a thinned map (separates "it is dark" from "it is far from the map")
+    step6_flicker_window.png  flicker filters (none / comb / gate) and window length, dark vs light
+"""
 import csv
 import math
 from pathlib import Path
@@ -11,7 +23,8 @@ import yaml
 CONFIG = Path(__file__).with_name("runs.yaml")
 RUNS_DIR = Path("outputs/WP4/runs")
 FIG_DIR = Path("outputs/WP4/figures")
-GAP_EDGES = [0, 2, 5, 10, 20, 40, np.inf]   # cm
+# viewpoint gap score, as used by the oracle: distance / 5 cm + angle / 5 deg  (1 = "5 cm or 5 deg away")
+GAP_EDGES = [0, 1, 2, 4, 8, np.inf]
 
 POS_CANDIDATES = [("pos_err_cm", 1), ("err_pos_cm", 1), ("t_err_cm", 1), ("pos_err_m", 100),
                   ("err_pos_m", 100), ("t_err_m", 100), ("err_t_m", 100)]
@@ -19,6 +32,7 @@ ROT_CANDIDATES = ["rot_err_deg", "err_rot_deg", "r_err_deg", "err_r_deg"]
 COLORS = {"RGB": ("#b0b0b0", "#6b6b6b"), "E2VID": ("#7fb5f0", "#1757ac"), "EI-Nexus": ("#f7a978", "#b8480f")}
 MARKERS = {"RGB": "s", "E2VID": "o", "EI-Nexus": "^"}
 
+# bar groups: label, family, {mode: run suffix}; run name = "light300_" / "dark300_" + suffix
 GROUPS = [
     ("RGB frames", "RGB", {"oracle": "wp2_rgb_oracle_spmap", "realistic": "wp2_rgb_netvlad_spmap"}),
     ("E2VID\n40 ms", "E2VID", {"oracle": "wp2_e2vid_40ms_s4_oracle_spmap",
@@ -42,6 +56,7 @@ FLICKER_RUNS = {"E2VID": "dark300_wp2_e2vid_40ms_s4_oracle_spmap", "EI-Nexus": "
 WINDOW_RUNS = {"E2VID": "wp2_e2vid_{t}ms_s4_oracle_spmap", "EI-Nexus": "E1_events_{t}ms_MVSEC_SP_LG_spmap"}
 
 
+# ---------- reading ----------
 def load_run(name, col_cfg):
     path = RUNS_DIR / f"{name}.csv"
     if not path.exists():
@@ -70,7 +85,8 @@ def load_run(name, col_cfg):
     n = len(rows)
     get = lambda c: arr(c) if c in cols else np.full(n, np.nan)
     return {"pos_cm": np.nan_to_num(arr(pos, scale), nan=np.inf), "rot_deg": np.nan_to_num(arr(rot), nan=np.inf),
-            "speed": get("speed_deg_s"), "gap_cm": get("map_gap_cm"), "events": get("num_events")}
+            "speed": get("speed_deg_s"), "gap_cm": get("map_gap_cm"), "gap_deg": get("map_gap_deg"),
+            "gap_score": get("map_gap_cm") / 5 + get("map_gap_deg") / 5, "events": get("num_events")}
 
 
 def recall(d, mask=None):
@@ -85,6 +101,7 @@ def concat(parts):
     return {k: np.concatenate([p[k] for p in parts]) for k in parts[0]} if parts else None
 
 
+# ---------- plotting helpers ----------
 def style(ax, grid_axis="y"):
     ax.grid(True, axis=grid_axis, color="#e6e6e6", linewidth=0.8)
     ax.set_axisbelow(True)
@@ -163,11 +180,11 @@ def main():
         ns = {}
         for which, d, dashed in (("light", concat([get(n) for n in light_names]), False),
                                  ("dark", get(dark_name), True)):
-            if d is None or np.isnan(d["gap_cm"]).all():
+            if d is None or np.isnan(d["gap_score"]).all():
                 continue
             vals, n = [], []
             for lo, hi in zip(GAP_EDGES[:-1], GAP_EDGES[1:]):
-                m = (d["gap_cm"] >= lo) & (d["gap_cm"] < hi)
+                m = (d["gap_score"] >= lo) & (d["gap_score"] < hi)
                 n.append(int(m.sum()))
                 vals.append(recall(d, m) if m.sum() >= 3 else np.nan)   # bins with < 3 queries are not drawn
             ns[which] = n
@@ -178,7 +195,7 @@ def main():
         ticks = [f"{l}\nL={ns.get('light', [0]*len(labels))[i]} D={ns.get('dark', [0]*len(labels))[i]}"
                  for i, l in enumerate(labels)]
         ax.set_xticks(x); ax.set_xticklabels(ticks, fontsize=7.5)
-        ax.set_xlabel("gap to nearest map image [cm]"); ax.set_ylim(0, 1.2); ax.set_yticks([0, 0.2, 0.4, 0.6, 0.8, 1.0]); ax.set_title(fam); style(ax)
+        ax.set_xlabel("viewpoint gap to nearest map image  (cm/5 + deg/5)"); ax.set_ylim(0, 1.2); ax.set_yticks([0, 0.2, 0.4, 0.6, 0.8, 1.0]); ax.set_title(fam); style(ax)
         ax.legend(frameon=False, fontsize=8, loc="upper right")
     axes[0].set_ylabel("recall @ 5 cm / 5°  (oracle)")
     fig.tight_layout(); fig.savefig(FIG_DIR / "step6_gap.png", dpi=200); plt.close(fig)
@@ -219,7 +236,7 @@ def main():
                         label=f"{fam}, {'dark' if dashed else 'light'}")
     ax.set_xscale("log"); ax.set_xticks([10, 40, 160]); ax.set_xticklabels(["10", "40", "160"]); ax.minorticks_off()
     ax.set_xlabel("window length [ms]  (10 ms = one flicker period)"); ax.set_ylim(0, 1.03)
-    ax.set_title("window length, oracle"); style(ax); ax.legend(frameon=False, fontsize=8, loc="center right")
+    ax.set_title("window length, oracle"); style(ax); ax.legend(frameon=False, fontsize=8, loc="center left", bbox_to_anchor=(0.02, 0.7))
     fig.tight_layout(); fig.savefig(FIG_DIR / "step6_flicker_window.png", dpi=200); plt.close(fig)
 
     print(f"Figures written to {FIG_DIR}/step6_*.png")
