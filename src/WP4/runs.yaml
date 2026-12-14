@@ -152,4 +152,35 @@ runs:
   - {name: light300_wp2_e2vid_800kev_s4_oracle_spmap, script: src.WP2.run_localization, tags: [step5], args: {mode: e2vid, window-events: 800000, e2vid-steps: 4, retrieval: oracle, map: sp, num-queries: 300}}
   - {name: light300_E1_events_40ms_MVSEC_SP_LG_spmap_800kev, script: src.WP3.run_localization, tags: [step5], args: {mode: events, window-events: 800000, retrieval: oracle, map: sp, num-queries: 300}}
 
-  # --- Step 6 (dark) goes ---
+  # ===== Step 6: illumination. Queries from peanuts_dark (Dataset_Dark), 300 queries; map = peanuts_light =====
+  # gate check first: python -m src.WP4.run_all --tag step6_gate
+  - {name: dark300_wp2_rgb_oracle_spmap, script: src.WP2.run_localization, tags: [step6, step6_gate], args: {mode: rgb, retrieval: oracle, map: sp, query-dataset: Dataset_Dark, num-queries: 300}}
+  # upper bound + reference settings, oracle and realistic retrieval
+  - {name: dark300_wp2_rgb_netvlad_spmap, script: src.WP2.run_localization, tags: [step6], args: {mode: rgb, retrieval: netvlad, map: sp, query-dataset: Dataset_Dark, num-queries: 300}}
+  - {name: dark300_wp2_e2vid_40ms_s4_oracle_spmap, script: src.WP2.run_localization, tags: [step6], args: {mode: e2vid, e2vid-steps: 4, map: sp, window-ms: 40, retrieval: oracle, query-dataset: Dataset_Dark, num-queries: 300}}
+  - {name: dark300_wp2_e2vid_40ms_s4_netvlad_spmap, script: src.WP2.run_localization, tags: [step6], args: {mode: e2vid, e2vid-steps: 4, map: sp, window-ms: 40, retrieval: netvlad, query-dataset: Dataset_Dark, num-queries: 300}}
+  - {name: dark300_E1_events_40ms_MVSEC_SP_LG_spmap, script: src.WP3.run_localization, tags: [step6], args: {mode: events, map: sp, window-ms: 40, retrieval: oracle, query-dataset: Dataset_Dark, num-queries: 300}}
+  - {name: dark300_E1_events_40ms_MVSEC_SP_LG_spmap_einexus, script: src.WP3.run_localization, tags: [step6], args: {mode: events, map: sp, window-ms: 40, retrieval: einexus, query-dataset: Dataset_Dark, num-queries: 300}}
+  # best settings so far
+  - {name: dark300_wp2_e2vid_800kev_s4_oracle_spmap, script: src.WP2.run_localization, tags: [step6], args: {mode: e2vid, e2vid-steps: 4, map: sp, window-events: 800000, retrieval: oracle, query-dataset: Dataset_Dark, num-queries: 300}}
+  - {name: dark300_wp2_e2vid_800kev_s4_netvlad_spmap, script: src.WP2.run_localization, tags: [step6], args: {mode: e2vid, e2vid-steps: 4, map: sp, window-events: 800000, retrieval: netvlad, query-dataset: Dataset_Dark, num-queries: 300}}
+  - {name: dark300_E1_events_40ms_MVSEC_SP_MNN_spmap, script: src.WP3.run_localization, tags: [step6], args: {mode: events, map: sp, window-ms: 40, variant: MVSEC_SP_MNN, retrieval: oracle, query-dataset: Dataset_Dark, num-queries: 300}}
+  - {name: dark300_E1_events_40ms_MVSEC_SP_MNN_spmap_einexus, script: src.WP3.run_localization, tags: [step6], args: {mode: events, map: sp, window-ms: 40, variant: MVSEC_SP_MNN, retrieval: einexus, query-dataset: Dataset_Dark, num-queries: 300}}
+  - {name: light300_wp2_e2vid_800kev_s4_netvlad_spmap, script: src.WP2.run_localization, tags: [step6], args: {mode: e2vid, e2vid-steps: 4, map: sp, window-events: 800000, retrieval: netvlad, num-queries: 300}}   # light counterpart
+  # flicker filters (40 ms, oracle)
+  - {name: dark300_wp2_e2vid_40ms_s4_oracle_spmap_comb, script: src.WP2.run_localization, tags: [step6], args: {mode: e2vid, e2vid-steps: 4, map: sp, window-ms: 40, flicker: comb, retrieval: oracle, query-dataset: Dataset_Dark, num-queries: 300}}
+  - {name: dark300_E1_events_40ms_MVSEC_SP_LG_spmap_comb, script: src.WP3.run_localization, tags: [step6], args: {mode: events, map: sp, window-ms: 40, flicker: comb, retrieval: oracle, query-dataset: Dataset_Dark, num-queries: 300}}
+  - {name: dark300_wp2_e2vid_40ms_s4_oracle_spmap_gate, script: src.WP2.run_localization, tags: [step6], args: {mode: e2vid, e2vid-steps: 4, map: sp, window-ms: 40, flicker: gate, retrieval: oracle, query-dataset: Dataset_Dark, num-queries: 300}}
+  - {name: dark300_E1_events_40ms_MVSEC_SP_LG_spmap_gate, script: src.WP3.run_localization, tags: [step6], args: {mode: events, map: sp, window-ms: 40, flicker: gate, retrieval: oracle, query-dataset: Dataset_Dark, num-queries: 300}}
+  # window length vs 100 Hz flicker (10 ms = one flicker period), oracle
+  - {name: dark300_wp2_e2vid_10ms_s4_oracle_spmap, script: src.WP2.run_localization, tags: [step6], args: {mode: e2vid, e2vid-steps: 4, map: sp, window-ms: 10, retrieval: oracle, query-dataset: Dataset_Dark, num-queries: 300}}
+  - {name: dark300_E1_events_10ms_MVSEC_SP_LG_spmap, script: src.WP3.run_localization, tags: [step6], args: {mode: events, map: sp, window-ms: 10, retrieval: oracle, query-dataset: Dataset_Dark, num-queries: 300}}
+  - {name: dark300_wp2_e2vid_160ms_s4_oracle_spmap, script: src.WP2.run_localization, tags: [step6], args: {mode: e2vid, e2vid-steps: 4, map: sp, window-ms: 160, retrieval: oracle, query-dataset: Dataset_Dark, num-queries: 300}}
+  - {name: dark300_E1_events_160ms_MVSEC_SP_LG_spmap, script: src.WP3.run_localization, tags: [step6], args: {mode: events, map: sp, window-ms: 160, retrieval: oracle, query-dataset: Dataset_Dark, num-queries: 300}}
+  # viewpoint-gap control: light queries against a thinned map (only every k-th keyframe), 40 ms, oracle
+  - {name: light300_wp2_rgb_oracle_spmap_stride4, script: src.WP2.run_localization, tags: [step6], args: {mode: rgb, retrieval: oracle, map: sp, map-stride: 4, num-queries: 300}}
+  - {name: light300_wp2_e2vid_40ms_s4_oracle_spmap_stride4, script: src.WP2.run_localization, tags: [step6], args: {mode: e2vid, e2vid-steps: 4, map: sp, window-ms: 40, retrieval: oracle, map-stride: 4, num-queries: 300}}
+  - {name: light300_E1_events_40ms_MVSEC_SP_LG_spmap_stride4, script: src.WP3.run_localization, tags: [step6], args: {mode: events, map: sp, window-ms: 40, retrieval: oracle, map-stride: 4, num-queries: 300}}
+  - {name: light300_wp2_rgb_oracle_spmap_stride16, script: src.WP2.run_localization, tags: [step6], args: {mode: rgb, retrieval: oracle, map: sp, map-stride: 16, num-queries: 300}}
+  - {name: light300_wp2_e2vid_40ms_s4_oracle_spmap_stride16, script: src.WP2.run_localization, tags: [step6], args: {mode: e2vid, e2vid-steps: 4, map: sp, window-ms: 40, retrieval: oracle, map-stride: 16, num-queries: 300}}
+  - {name: light300_E1_events_40ms_MVSEC_SP_LG_spmap_stride16, script: src.WP3.run_localization, tags: [step6], args: {mode: events, map: sp, window-ms: 40, retrieval: oracle, map-stride: 16, num-queries: 300}}
