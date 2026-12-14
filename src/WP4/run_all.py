@@ -1,6 +1,7 @@
 """
     python -m src.WP4.run_all                 # run every run whose output folder doesn't exist yet
     python -m src.WP4.run_all --dry-run       # only print the commands
+    python -m src.WP4.run_all --tag step3     # only runs with this tag (still skips existing ones)
     python -m src.WP4.run_all --only NAME ... # run only these runs (even if they exist)
     python -m src.WP4.run_all --force         # re-run everything
 """
@@ -40,6 +41,7 @@ def main():
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--force", action="store_true")
     parser.add_argument("--only", nargs="+", default=None)
+    parser.add_argument("--tag", default=None)
     args = parser.parse_args()
 
     cfg = yaml.safe_load(args.config.read_text(encoding="utf-8"))
@@ -55,11 +57,13 @@ def main():
         if unknown:
             sys.exit(f"Unknown run names: {sorted(unknown)}")
         runs = [r for r in runs if r["name"] in args.only]
+    if args.tag:
+        runs = [r for r in runs if args.tag in (r.get("tags") or [])]
 
     failed = []
     for i, run in enumerate(runs, 1):
         cmd = build_command(run)
-        printable = " ".join(cmd[1:])  # without the python path
+        printable = " ".join(cmd[1:])
         skip = already_done(run, output_dirs) and not args.force and not args.only
         status = "skip (exists)" if skip else ("dry-run" if args.dry_run else "run")
         print(f"[{i}/{len(runs)}] {run['name']}: {status}\n    python {printable}")
