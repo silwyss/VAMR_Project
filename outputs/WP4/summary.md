@@ -61,3 +61,27 @@
 | wp2_e2vid_2.5ms_s2_netvlad_spmap | wp2_e2vid | E2VID, 2 steps | netvlad | time | 2.5 | 100 | 0.24 | 0.32 | 0.35 | inf | inf | 68 | 43 | 41 | 10 | 6 |
 | E1_events_2.5ms_MVSEC_SP_MNN_spmap | wp3_events | MVSEC_SP_MNN | oracle | time | 2.5 | 100 | 0.85 | 0.97 | 0.99 | 0.943 | 0.271 | 3 | 43 | 41 | 10 | 6 |
 | E1_events_2.5ms_MVSEC_SP_MNN_spmap_einexus | wp3_events | MVSEC_SP_MNN | einexus | time | 2.5 | 100 | 0.72 | 0.81 | 0.82 | 1.17 | 0.31 | 19 | 43 | 41 | 10 | 6 |
+| run08_wp2_rgb_oracle_spmap | wp2_rgb | frame | oracle | time | 40 | 300 | 0 | 0.00667 | 0.06 | 35 | 6.78 | 298 | 73 | 113 | 70 | 44 |
+| run08_E1_events_40ms_MVSEC_SP_LG_spmap | wp3_events | MVSEC_SP_LG | oracle | time | 40 | 300 | 0 | 0.00333 | 0.0233 | 34.4 | 10.9 | 299 | 73 | 113 | 70 | 44 |
+| light300_wp2_rgb_oracle_spmap | wp2_rgb | frame | oracle | time | 40 | 300 | 0.977 | 0.993 | 1 | 0.299 | 0.187 | 2 | 118 | 130 | 33 | 19 |
+| light300_wp2_rgb_netvlad_spmap | wp2_rgb | frame | netvlad | time | 40 | 300 | 0.967 | 0.997 | 1 | 0.305 | 0.187 | 1 | 118 | 130 | 33 | 19 |
+| light300_wp2_e2vid_40ms_s4_oracle_spmap | wp2_e2vid | E2VID, 4 steps | oracle | time | 40 | 300 | 0.917 | 0.983 | 0.987 | 1.07 | 0.274 | 5 | 118 | 130 | 33 | 19 |
+| light300_wp2_e2vid_40ms_s4_netvlad_spmap | wp2_e2vid | E2VID, 4 steps | netvlad | time | 40 | 300 | 0.877 | 0.943 | 0.96 | 1.15 | 0.292 | 17 | 118 | 130 | 33 | 19 |
+| light300_E1_events_40ms_MVSEC_SP_LG_spmap | wp3_events | MVSEC_SP_LG | oracle | time | 40 | 300 | 0.9 | 0.973 | 0.983 | 0.817 | 0.272 | 8 | 118 | 130 | 33 | 19 |
+| light300_E1_events_40ms_MVSEC_SP_LG_spmap_einexus | wp3_events | MVSEC_SP_LG | einexus | time | 40 | 300 | 0.873 | 0.95 | 0.963 | 0.799 | 0.283 | 15 | 118 | 130 | 33 | 19 |
+| light300_wp2_e2vid_40ms_s2_oracle_spmap | wp2_e2vid | E2VID, 2 steps | oracle | time | 40 | 300 | 0.9 | 0.98 | 0.983 | 1.05 | 0.289 | 6 | 118 | 130 | 33 | 19 |
+| light300_wp2_e2vid_40ms_s2_netvlad_spmap | wp2_e2vid | E2VID, 2 steps | netvlad | time | 40 | 300 | 0.843 | 0.947 | 0.96 | 1.14 | 0.302 | 16 | 118 | 130 | 33 | 19 |
+| light300_E1_events_40ms_MVSEC_SP_MNN_spmap | wp3_events | MVSEC_SP_MNN | oracle | time | 40 | 300 | 0.93 | 0.983 | 0.987 | 0.807 | 0.266 | 5 | 118 | 130 | 33 | 19 |
+| light300_E1_events_40ms_MVSEC_SP_MNN_spmap_einexus | wp3_events | MVSEC_SP_MNN | einexus | time | 40 | 300 | 0.927 | 0.97 | 0.973 | 0.823 | 0.269 | 9 | 118 | 130 | 33 | 19 |
+| light300_wp2_e2vid_5ms_s4_oracle_spmap | wp2_e2vid | E2VID, 4 steps | oracle | time | 5 | 300 | 0.777 | 0.95 | 0.967 | 1.25 | 0.283 | 15 | 118 | 130 | 33 | 19 |
+| light300_E1_events_5ms_MVSEC_SP_LG_spmap | wp3_events | MVSEC_SP_LG | oracle | time | 5 | 300 | 0.847 | 0.95 | 0.983 | 1.03 | 0.295 | 15 | 118 | 130 | 33 | 19 |
+| light300_wp2_e2vid_10ms_s4_oracle_spmap | wp2_e2vid | E2VID, 4 steps | oracle | time | 10 | 300 | 0.857 | 0.98 | 0.987 | 1.13 | 0.281 | 6 | 118 | 130 | 33 | 19 |
+| light300_E1_events_10ms_MVSEC_SP_LG_spmap | wp3_events | MVSEC_SP_LG | oracle | time | 10 | 300 | 0.873 | 0.957 | 0.983 | 0.94 | 0.287 | 13 | 118 | 130 | 33 | 19 |
+| light300_wp2_e2vid_160ms_s4_oracle_spmap | wp2_e2vid | E2VID, 4 steps | oracle | time | 160 | 300 | 0.923 | 0.973 | 0.99 | 1.04 | 0.298 | 8 | 118 | 130 | 33 | 19 |
+| light300_E1_events_160ms_MVSEC_SP_LG_spmap | wp3_events | MVSEC_SP_LG | oracle | time | 160 | 300 | 0.92 | 0.977 | 0.983 | 0.759 | 0.275 | 7 | 118 | 130 | 33 | 19 |
+| light300_wp2_e2vid_50kev_s4_oracle_spmap | wp2_e2vid | E2VID, 4 steps | oracle | count | 50 | 300 | 0.81 | 0.937 | 0.963 | 1.26 | 0.298 | 19 | 118 | 130 | 33 | 19 |
+| light300_E1_events_40ms_MVSEC_SP_LG_spmap_50kev | wp3_events | MVSEC_SP_LG | oracle | count | 50 | 300 | 0.847 | 0.95 | 0.967 | 1.03 | 0.301 | 15 | 118 | 130 | 33 | 19 |
+| light300_wp2_e2vid_200kev_s4_oracle_spmap | wp2_e2vid | E2VID, 4 steps | oracle | count | 200 | 300 | 0.91 | 0.983 | 0.99 | 1.07 | 0.28 | 5 | 118 | 130 | 33 | 19 |
+| light300_E1_events_40ms_MVSEC_SP_LG_spmap_200kev | wp3_events | MVSEC_SP_LG | oracle | count | 200 | 300 | 0.887 | 0.96 | 0.987 | 0.828 | 0.275 | 12 | 118 | 130 | 33 | 19 |
+| light300_wp2_e2vid_800kev_s4_oracle_spmap | wp2_e2vid | E2VID, 4 steps | oracle | count | 800 | 300 | 0.917 | 0.99 | 0.99 | 1.03 | 0.285 | 3 | 118 | 130 | 33 | 19 |
+| light300_E1_events_40ms_MVSEC_SP_LG_spmap_800kev | wp3_events | MVSEC_SP_LG | oracle | count | 800 | 300 | 0.907 | 0.973 | 0.983 | 0.779 | 0.262 | 8 | 118 | 130 | 33 | 19 |

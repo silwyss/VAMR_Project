@@ -149,7 +149,7 @@ def main():
         shutil.copyfile(csv_path, OUT_DIR / "runs" / f"{run['name']}.csv")
         pos_col, scale, rot_col = find_error_columns(columns, col_cfg, run["name"])
         row = {**describe_run(run), **summarize_run(data, pos_col, scale, rot_col, thresholds, speed_edges)}
-        if expected_n and row["query_dataset"] == "Dataset" and row["n"] != expected_n:
+        if expected_n and row["query_dataset"] == "Dataset" and row["n"] != expected_n and "num-queries" not in (run.get("args") or {}):
             print(f"WARNING: {run['name']} has {row['n']} queries, expected {expected_n}")
         rows.append(row)
 

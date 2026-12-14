@@ -179,7 +179,11 @@ def main():
                 qdesc = model.extract_events(vox, mask)[1] if n_events >= 100 else np.zeros((0, 256), np.float32)
             else:
                 qdesc = fq['descriptors'][0].cpu().numpy()
-            kfs = retriever.topk(qdesc, candidates, args.num_keyframes)
+            try:
+                kfs = retriever.topk(qdesc, candidates, args.num_keyframes)
+            except IndexError:  # query has no keypoints (e.g. almost no events): retrieval impossible
+                print("  no query keypoints -> retrieval skipped, query will fail")
+                kfs = candidates[:args.num_keyframes]
         map_gap = fd.pose_gap(i, fd.nearest_keyframes(i, 1, candidates, qd), qd)    # best possible keyframe
         ret_dp, ret_dr = fd.pose_gap(i, kfs, qd)
         best = np.argmin(ret_dp / 0.05 + ret_dr / 5.0)                      # best retrieved keyframe
