@@ -1,16 +1,3 @@
-"""One summary table for all WP4 runs.
-
-    python -m src.WP4.summarize
-
-Reads src/WP4/runs.yaml, opens <output_dir>/<name>/results.csv for every run that exists,
-and writes:
-    outputs/WP4/summary.csv   one row per run (used by the plot scripts)
-    outputs/WP4/summary.md    the same as a readable table
-    outputs/WP4/runs/<name>.csv   a copy of every run's per-query results (small; committed to git)
-
-Failures: a query fails if position error > 5 cm OR rotation error > 5 deg.
-Queries with no pose (NaN error) count as failures.
-"""
 import json
 import math
 import shutil
@@ -24,7 +11,6 @@ import yaml
 CONFIG = Path(__file__).with_name("runs.yaml")
 OUT_DIR = Path("outputs/WP4")
 
-# Tried in this order if runs.yaml -> columns doesn't name them. (name, factor to cm)
 POS_CANDIDATES = [
     ("pos_err_cm", 1), ("err_pos_cm", 1), ("t_err_cm", 1), ("err_t_cm", 1), ("pos_error_cm", 1),
     ("position_error_cm", 1), ("trans_err_cm", 1),
@@ -49,7 +35,7 @@ def to_float(values):
         try:
             out.append(float(v))
         except (TypeError, ValueError):
-            out.append(np.nan)   # empty / "None" / "nan" -> no pose
+            out.append(np.nan)
     return np.array(out, dtype=float)
 
 
@@ -77,15 +63,28 @@ def describe_run(run):
     wp = "wp2" if ".WP2." in run["script"] else "wp3"
     method = f"{wp}_{a.get('mode')}"
     if "window-events" in a:
-        window_type, window_value = "count", a["window-events"] / 1000  # in thousands of events
+        window_type, window_value = "count", a["window-events"] / 1000
     else:
         window_type, window_value = "time", a.get("window-ms", 40)
+    steps = a.get("e2vid-steps", 4) if method == "wp2_e2vid" else ""
+    variant = a.get("variant", "MVSEC_SP_LG") if wp == "wp3" else ""
+    rank_time = bool(a.get("rank-time", False))
+    if method == "wp2_e2vid":
+        representation = f"E2VID, {steps} steps"
+    elif method == "wp3_events":
+        representation = variant + (" + rank-time" if rank_time else "")
+    else:
+        representation = "frame"
     return {
         "name": run["name"],
         "method": method,
+        "representation": representation,
+        "e2vid_steps": steps,
+        "variant": variant,
+        "rank_time": rank_time,
         "retrieval": a.get("retrieval", "oracle"),
         "window_type": window_type,
-        "window_value": window_value,   # ms for time windows, k events for count windows
+        "window_value": window_value,
         "query_dataset": a.get("query-dataset", "Dataset"),
         "tags": ",".join(run.get("tags") or []),
         "args": json.dumps(a, sort_keys=True),
@@ -169,7 +168,7 @@ def main():
             writer.writerow({c: ("" if isinstance(r.get(c), float) and math.isnan(r[c]) else r.get(c, ""))
                              for c in all_columns})
 
-    show = ["name", "method", "retrieval", "window_type", "window_value", "n"] + \
+    show = ["name", "method", "representation", "retrieval", "window_type", "window_value", "n"] + \
            [f"recall_{cm:g}cm" for cm, _ in thresholds] + \
            ["median_pos_cm", "median_rot_deg", "n_failed"]
     show += [c for c in all_columns if c.startswith("n_speed_")]

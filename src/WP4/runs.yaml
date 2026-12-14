@@ -1,59 +1,46 @@
-# WP4 experiment config (src/WP4/runs.yaml)
-# ------------------------------------------------
-# Rule: every run = the REFERENCE setup + exactly ONE change.
-# Run with:   python -m src.WP4.run_all            (runs everything not done yet)
-#             python -m src.WP4.run_all --dry-run  (only prints the commands)
-#             python -m src.WP4.run_all --tag step3        (only runs with this tag)
-#             python -m src.WP4.run_all --only NAME NAME   (selected runs)
-#             python -m src.WP4.summarize                 (-> outputs/WP4/summary.csv / .md)
-#
-# Each run's "args" are passed as --flags to its script. Flags you don't list keep the
-# script's default, and the defaults ARE the reference setup below.
+# python -m src.WP4.run_all            (runs everything not done yet)
+# python -m src.WP4.run_all --dry-run  (only prints the commands)
+# python -m src.WP4.run_all --tag step3        (only runs with this tag)
+# python -m src.WP4.run_all --only NAME NAME   (selected runs)
+# python -m src.WP4.summarize                 (-> outputs/WP4/summary.csv / .md)
 
-reference:                       # documentation of the defaults; not passed to the scripts
-  sequence: peanuts_light        # queries from Dataset/
-  map: sp                        # --map sp  (outputs/WP3/sp_map, SuperPoint, GT poses)
-  map_stride: 1                  # every map keyframe can be retrieved
-  n_queries: 100                 # same 100 evenly spaced queries, >= 80 ms event history
-  window_ms: 40                  # fixed-time window, ends at the frame timestamp
+reference:
+  sequence: peanuts_light
+  map: sp
+  n_queries: 100
+  window_ms: 40
   wp2: "E2VID, --e2vid-steps 4 (window split into 4 chunks fed sequentially)"
   wp3: "EI-Nexus MVSEC_SP_LG (default --variant), voxel grid binned by timestamp"
   pose_solver: "3 keyframes, RANSAC 4 px, min 12 inliers, lift radius 0.5 px (sp default)"
   flicker_filter: none
 
 metrics:
-  main: [5, 5]                   # recall at 5 cm / 5 deg
-  also: [[2, 2], [10, 10]]       # = EVAL_RECALL_THRESHOLDS, plus median position / rotation error
+  main: [5, 5]
+  also: [[2, 2], [10, 10]]
   failure: "position error > 5 cm OR rotation error > 5 deg"
-  do_not_use: success            # ">= 12 inliers" accepts poses 10-30 cm off
+  do_not_use: success
 
-retrieval_modes:                 # agreed with the team
+retrieval_modes:
   oracle: {wp2: oracle, wp3: oracle}
   realistic: {wp2: netvlad, wp3: einexus}
 
-speed_bins_deg_s: [0, 30, 60, 120, .inf]   # SPEED_BINS in constants.py
+speed_bins_deg_s: [0, 30, 60, 120, .inf]
 
-noise_level:                     # measured 2026-12-13
+noise_level:
   repeats: 3
   result: "fully deterministic: identical per-query matches, inliers and errors in all 3 repeats"
   consequence: "one run per setting is enough"
   significance: "n = 100 queries -> 1 query = 1 pp, about +-1.5 pp at 98% recall; differences < ~5 queries are not significant"
 
-# Column names in results.csv for the pose errors. Leave null to auto-detect;
-# if summarize can't find them it prints the available columns, then fill these in.
 columns:
-  pos_err: null          # e.g. pos_err_cm
-  pos_err_to_cm: 1       # 100 if that column is in metres
-  rot_err: null          # e.g. rot_err_deg
+  pos_err: null
+  pos_err_to_cm: 1
+  rot_err: null
 
-# Where each script writes its runs (folder = <dir>/<name>/). Used to skip runs that already exist.
-# CHECK these two paths once; if wrong, run_all will just re-run instead of skipping.
 output_dirs:
   src.WP2.run_localization: outputs/WP2/localization
   src.WP3.run_localization: outputs/WP3/localization
 
-# ------------------------------------------------
-# Runs. Baselines use the folder names that already exist, so they are skipped, not recomputed.
 runs:
   # --- upper reference: ordinary frames as queries ---
   - {name: wp2_rgb_oracle_spmap,    script: src.WP2.run_localization, tags: [baseline], args: {mode: rgb, retrieval: oracle, map: sp}}
@@ -67,7 +54,7 @@ runs:
   - {name: E1_events_40ms_MVSEC_SP_LG_spmap,         script: src.WP3.run_localization, tags: [baseline], args: {mode: events, window-ms: 40, retrieval: oracle,  map: sp}}
   - {name: E1_events_40ms_MVSEC_SP_LG_spmap_einexus, script: src.WP3.run_localization, tags: [baseline], args: {mode: events, window-ms: 40, retrieval: einexus, map: sp}}
 
-  # ===== Step 3: window length (oracle retrieval) =====
+  # ===== window length (oracle retrieval) =====
   # fixed-time windows
   - {name: wp2_e2vid_2.5ms_s4_oracle_spmap, script: src.WP2.run_localization, tags: [step3], args: {mode: e2vid, window-ms: 2.5, e2vid-steps: 4, retrieval: oracle, map: sp}}
   - {name: E1_events_2.5ms_MVSEC_SP_LG_spmap, script: src.WP3.run_localization, tags: [step3], args: {mode: events, window-ms: 2.5, retrieval: oracle, map: sp}}
@@ -95,7 +82,7 @@ runs:
   - {name: wp2_e2vid_800kev_s4_oracle_spmap, script: src.WP2.run_localization, tags: [step3], args: {mode: e2vid, window-events: 800000, e2vid-steps: 4, retrieval: oracle, map: sp}}
   - {name: E1_events_40ms_MVSEC_SP_LG_spmap_800kev, script: src.WP3.run_localization, tags: [step3], args: {mode: events, window-events: 800000, retrieval: oracle, map: sp}}
 
-  # ===== Step 3: window length, realistic retrieval (all window lengths; 40 ms = baseline above) =====
+  # ===== window length, realistic retrieval =====
   - {name: wp2_e2vid_5ms_s4_netvlad_spmap, script: src.WP2.run_localization, tags: [step3_realistic], args: {mode: e2vid, window-ms: 5, e2vid-steps: 4, retrieval: netvlad, map: sp}}
   - {name: E1_events_5ms_MVSEC_SP_LG_spmap_einexus, script: src.WP3.run_localization, tags: [step3_realistic], args: {mode: events, window-ms: 5, retrieval: einexus, map: sp}}
   - {name: wp2_e2vid_160ms_s4_netvlad_spmap, script: src.WP2.run_localization, tags: [step3_realistic], args: {mode: e2vid, window-ms: 160, e2vid-steps: 4, retrieval: netvlad, map: sp}}
@@ -110,4 +97,27 @@ runs:
   - {name: wp2_e2vid_80ms_s4_netvlad_spmap, script: src.WP2.run_localization, tags: [step3_realistic], args: {mode: e2vid, window-ms: 80, e2vid-steps: 4, retrieval: netvlad, map: sp}}
   - {name: E1_events_80ms_MVSEC_SP_LG_spmap_einexus, script: src.WP3.run_localization, tags: [step3_realistic], args: {mode: events, window-ms: 80, retrieval: einexus, map: sp}}
 
-  # --- Step 4 (representation), Step 5 (speed), Step 6 (dark) go below ---
+  # ===== representation / reconstruction (oracle, 40 ms reference + 5 ms short window) =====
+  - {name: wp2_e2vid_40ms_s1_oracle_spmap, script: src.WP2.run_localization, tags: [step4], args: {mode: e2vid, window-ms: 40, e2vid-steps: 1, retrieval: oracle, map: sp}}
+  - {name: wp2_e2vid_40ms_s2_oracle_spmap, script: src.WP2.run_localization, tags: [step4], args: {mode: e2vid, window-ms: 40, e2vid-steps: 2, retrieval: oracle, map: sp}}
+  - {name: wp2_e2vid_40ms_s8_oracle_spmap, script: src.WP2.run_localization, tags: [step4], args: {mode: e2vid, window-ms: 40, e2vid-steps: 8, retrieval: oracle, map: sp}}
+  - {name: E1_events_40ms_MVSEC_SP_MNN_spmap, script: src.WP3.run_localization, tags: [step4], args: {mode: events, window-ms: 40, variant: MVSEC_SP_MNN, retrieval: oracle, map: sp}}
+  - {name: E1_events_40ms_EC_SP_MNN_spmap, script: src.WP3.run_localization, tags: [step4], args: {mode: events, window-ms: 40, variant: EC_SP_MNN, retrieval: oracle, map: sp}}
+  - {name: E1_events_40ms_MVSEC_SP_LG_spmap_ranktime, script: src.WP3.run_localization, tags: [step4], args: {mode: events, window-ms: 40, rank-time: true, retrieval: oracle, map: sp}}
+  - {name: wp2_e2vid_5ms_s1_oracle_spmap, script: src.WP2.run_localization, tags: [step4], args: {mode: e2vid, window-ms: 5, e2vid-steps: 1, retrieval: oracle, map: sp}}
+  - {name: wp2_e2vid_5ms_s2_oracle_spmap, script: src.WP2.run_localization, tags: [step4], args: {mode: e2vid, window-ms: 5, e2vid-steps: 2, retrieval: oracle, map: sp}}
+  - {name: wp2_e2vid_5ms_s8_oracle_spmap, script: src.WP2.run_localization, tags: [step4], args: {mode: e2vid, window-ms: 5, e2vid-steps: 8, retrieval: oracle, map: sp}}
+  - {name: E1_events_5ms_MVSEC_SP_MNN_spmap, script: src.WP3.run_localization, tags: [step4], args: {mode: events, window-ms: 5, variant: MVSEC_SP_MNN, retrieval: oracle, map: sp}}
+  - {name: E1_events_5ms_EC_SP_MNN_spmap, script: src.WP3.run_localization, tags: [step4], args: {mode: events, window-ms: 5, variant: EC_SP_MNN, retrieval: oracle, map: sp}}
+  - {name: E1_events_5ms_MVSEC_SP_LG_spmap_ranktime, script: src.WP3.run_localization, tags: [step4], args: {mode: events, window-ms: 5, rank-time: true, retrieval: oracle, map: sp}}
+  # ===== realistic retrieval for best / worst option at 5 ms =====
+  - {name: wp2_e2vid_5ms_s2_netvlad_spmap, script: src.WP2.run_localization, tags: [step4_followup], args: {mode: e2vid, window-ms: 5, e2vid-steps: 2, retrieval: netvlad, map: sp}}
+  - {name: wp2_e2vid_5ms_s8_netvlad_spmap, script: src.WP2.run_localization, tags: [step4_followup], args: {mode: e2vid, window-ms: 5, e2vid-steps: 8, retrieval: netvlad, map: sp}}
+  - {name: E1_events_5ms_MVSEC_SP_MNN_spmap_einexus, script: src.WP3.run_localization, tags: [step4_followup], args: {mode: events, window-ms: 5, variant: MVSEC_SP_MNN, retrieval: einexus, map: sp}}
+  # check if E2VID's short-window weakness shrinks with fewer steps and if MNN stays better?
+  - {name: wp2_e2vid_2.5ms_s2_oracle_spmap, script: src.WP2.run_localization, tags: [step4_followup], args: {mode: e2vid, window-ms: 2.5, e2vid-steps: 2, retrieval: oracle, map: sp}}
+  - {name: wp2_e2vid_2.5ms_s2_netvlad_spmap, script: src.WP2.run_localization, tags: [step4_followup], args: {mode: e2vid, window-ms: 2.5, e2vid-steps: 2, retrieval: netvlad, map: sp}}
+  - {name: E1_events_2.5ms_MVSEC_SP_MNN_spmap, script: src.WP3.run_localization, tags: [step4_followup], args: {mode: events, window-ms: 2.5, variant: MVSEC_SP_MNN, retrieval: oracle, map: sp}}
+  - {name: E1_events_2.5ms_MVSEC_SP_MNN_spmap_einexus, script: src.WP3.run_localization, tags: [step4_followup], args: {mode: events, window-ms: 2.5, variant: MVSEC_SP_MNN, retrieval: einexus, map: sp}}
+
+  # --- Step 5 (speed), Step 6 (dark) ---
