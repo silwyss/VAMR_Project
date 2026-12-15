@@ -1,19 +1,3 @@
-"""Step 7: example gallery of failure cases.
-
-    python -m src.WP4.classify_failures       (first: picks the examples by rule)
-    python -m src.WP4.plot_failure_examples
-    python -m src.WP4.plot_failure_examples --report 0 1 3 7 12   (also a compact gallery of these rows for the report;
-                                                                    the numbers are the prefixes in outputs/WP4/failures/)
-
-One row per example: RGB query frame | event image | E2VID reconstruction | first retrieved map keyframe.
-Examples:
-  * outputs/WP4/failure_examples.csv: per condition (light / dark) and failure cause, the failed query with the
-    median position error (the rule is in classify_failures, not hand-picked)
-  * contrast: a dark query where E2VID (40 ms, oracle) succeeds and RGB fails (median E2VID error among them)
-  * flicker: the same contrast window without and with the 100 Hz phase-gate filter
-Writes outputs/WP4/failures/*.png (one file per example) and
-       outputs/WP4/figures/step7_gallery.png, step7_flicker_example.png
-"""
 import argparse
 import csv
 import math
@@ -31,12 +15,11 @@ RUNS_DIR = OUT_DIR / "runs"
 EX_DIR = OUT_DIR / "failures"
 FIG_DIR = OUT_DIR / "figures"
 DATASETS = {"light": Path("Dataset"), "dark": Path("Dataset_Dark")}
-MAP_IMAGES = Path("Dataset") / "images"          # the map is always built from peanuts_light
+MAP_IMAGES = Path("Dataset") / "images"
 NAMES = {"A": "no event data", "B": "outside map coverage", "C": "retrieval", "D": "no pose",
          "E": "confident wrong pose", "W": "weak wrong pose", "F": "near miss", "G": "other"}
 
 
-# ---------- data ----------
 def read_csv(path):
     with open(path, newline="", encoding="utf-8") as f:
         return list(csv.DictReader(f))
@@ -73,7 +56,6 @@ def window_kwargs(method):
     return {"duration_ms": 40.0}, "40 ms"
 
 
-# ---------- images ----------
 def load_image(path):
     return plt.imread(str(path)) if path.exists() else None
 
@@ -150,17 +132,17 @@ def gallery(rendered, path, dpi=130):
     plt.close(fig)
 
 
-# ---------- main ----------
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--report", nargs="+", type=int, default=None,
                         help="row numbers (file prefixes) for a compact report gallery")
     args = parser.parse_args()
     EX_DIR.mkdir(parents=True, exist_ok=True)
+    for old in EX_DIR.glob("*.png"):
+        old.unlink()
     FIG_DIR.mkdir(parents=True, exist_ok=True)
     examples = read_csv(OUT_DIR / "failure_examples.csv")
 
-    # contrast example: dark, E2VID succeeds, RGB fails
     e2 = run_rows("dark300_wp2_e2vid_40ms_s4_oracle_spmap")
     rgb = run_rows("dark300_wp2_rgb_oracle_spmap")
     wins = sorted((error_cm(r), q) for q, r in e2.items() if is_ok(r) and q in rgb and not is_ok(rgb[q]))
@@ -202,14 +184,12 @@ def main():
         plt.close(fig)
         print(f"[{i + 1}/{len(rows)}] {ex['title']}")
 
-    # combined gallery (all rows) and, if asked, a compact one for the report
     gallery(rendered, FIG_DIR / "step7_gallery.png")
     if args.report:
         chosen = [r for r in rendered if int(r[0][1:3]) in args.report]
         if chosen:
             gallery(chosen, FIG_DIR / "step7_gallery_report.png", dpi=200)
 
-    # flicker example on the contrast query
     if contrast:
         info = run_rows(contrast["run"])[contrast["query"]]
         t_s = float(info["t_s"])

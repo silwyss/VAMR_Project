@@ -11,6 +11,7 @@ import yaml
 CONFIG = Path(__file__).with_name("runs.yaml")
 OUT_DIR = Path("outputs/WP4")
 
+
 POS_CANDIDATES = [
     ("pos_err_cm", 1), ("err_pos_cm", 1), ("t_err_cm", 1), ("err_t_cm", 1), ("pos_error_cm", 1),
     ("position_error_cm", 1), ("trans_err_cm", 1),
@@ -133,7 +134,7 @@ def to_markdown(rows, columns):
 def main():
     cfg = yaml.safe_load(CONFIG.read_text(encoding="utf-8"))
     m = cfg["metrics"]
-    thresholds = sorted([tuple(m["also"][0]), tuple(m["main"]), tuple(m["also"][1])])  # 2, 5, 10
+    thresholds = sorted([tuple(m["also"][0]), tuple(m["main"]), tuple(m["also"][1])])
     speed_edges = [float(x) for x in cfg["speed_bins_deg_s"]]
     col_cfg = cfg.get("columns") or {}
     expected_n = cfg["reference"].get("n_queries")
@@ -142,14 +143,19 @@ def main():
     (OUT_DIR / "runs").mkdir(parents=True, exist_ok=True)
     for run in cfg["runs"]:
         csv_path = Path(cfg["output_dirs"][run["script"]]) / run["name"] / "results.csv"
-        if not csv_path.exists():
+        committed = OUT_DIR / "runs" / f"{run['name']}.csv"
+        if csv_path.exists():
+            shutil.copyfile(csv_path, committed)
+        elif committed.exists():
+            csv_path = committed
+        else:
             missing.append(run["name"])
             continue
         columns, data = read_csv(csv_path)
-        shutil.copyfile(csv_path, OUT_DIR / "runs" / f"{run['name']}.csv")
         pos_col, scale, rot_col = find_error_columns(columns, col_cfg, run["name"])
         row = {**describe_run(run), **summarize_run(data, pos_col, scale, rot_col, thresholds, speed_edges)}
-        if expected_n and row["query_dataset"] == "Dataset" and row["n"] != expected_n and "num-queries" not in (run.get("args") or {}):
+        if (expected_n and row["query_dataset"] == "Dataset" and row["n"] != expected_n
+                and "num-queries" not in (run.get("args") or {})):
             print(f"WARNING: {run['name']} has {row['n']} queries, expected {expected_n}")
         rows.append(row)
 

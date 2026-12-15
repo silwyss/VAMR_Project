@@ -1,12 +1,3 @@
-"""Step 7, cause A: largest pause between consecutive events inside each query window.
-
-    python -m src.WP4.compute_event_gaps
-
-For every query of the light300_ and dark300_ RGB oracle runs (same query lists as all other 300-query runs),
-opens the event window that the localization used (40 ms, 5 ms and 800k events, ending at the frame time)
-and records the number of events and the largest gap between consecutive events.
-Writes outputs/WP4/event_gaps.csv, which classify_failures reads automatically.
-"""
 import csv
 from pathlib import Path
 
@@ -16,7 +7,7 @@ from src.WP3.events import EventReader
 
 RUNS_DIR = Path("outputs/WP4/runs")
 OUT = Path("outputs/WP4/event_gaps.csv")
-CONDITIONS = {  # condition -> (query list run, dataset folder)
+CONDITIONS = {
     "light": ("light300_wp2_rgb_oracle_spmap", Path("Dataset")),
     "dark": ("dark300_wp2_rgb_oracle_spmap", Path("Dataset_Dark")),
 }
@@ -45,9 +36,14 @@ def main():
                 t_end_us = int(round(t_s * 1e6))
                 for key, kw in WINDOWS.items():
                     ev = reader.window(t_end_us, **kw)
-                    t = timestamps_us(ev)
+                    t = np.sort(timestamps_us(ev))
                     n = len(t)
-                    max_gap_ms = float(np.diff(np.sort(t)).max() / 1000.0) if n > 1 else float("inf")
+                    if n == 0:
+                        max_gap_ms = float("inf")
+                    else:
+                        start = t_end_us - int(kw["duration_ms"] * 1000) if "duration_ms" in kw else t[0]
+                        edges = np.concatenate([[start], t, [t_end_us]])
+                        max_gap_ms = float(np.diff(edges).max() / 1000.0)
                     rows.append({"condition": cond, "query": query, "window": key, "num_events": n,
                                  "max_event_gap_ms": max_gap_ms})
                 if (i + 1) % 50 == 0:

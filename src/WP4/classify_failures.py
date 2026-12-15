@@ -1,28 +1,3 @@
-"""Step 7: give every failed query one cause.
-
-    python -m src.WP4.summarize            (first: per-query tables in outputs/WP4/runs/)
-    python -m src.WP4.classify_failures
-
-A query fails if it is not within 5 cm / 5 deg. Each failed query gets the FIRST category in ORDER that matches:
-    A  no event data       event method and (no events, or a pause of more than 5 ms between events inside the
-                           window; the pause comes from outputs/WP4/event_gaps.csv, made by compute_event_gaps)
-    B  outside map         map_gap_cm > 20 or map_gap_deg > 15
-    C  retrieval           realistic run fails, but the oracle run of the same method succeeds on this query
-    D  no pose             no pose at all (error inf / missing): fewer than 12 inliers, matching failed
-    E  confident wrong     a pose with >= 50 inliers but more than 10 cm off
-    W  weak wrong pose     a pose with < 50 inliers and more than 10 cm off
-    F  near miss           within 10 cm and 10 deg: an accuracy problem, not a lost pose
-    G  other               anything left
-
-B is checked LAST by default: Step 6 showed that light queries at the same gap still localize, so a large gap
-is not a cause by itself. Every failure also gets a far_from_map flag (the B rule), counted separately.
-
-Writes:
-    outputs/WP4/failures.csv          one row per run and failed query, with its category and conditions
-    outputs/WP4/failure_counts.md     runs x categories
-    outputs/WP4/failure_examples.csv  per condition and category: the median-error query (the example rule)
-    outputs/WP4/figures/step7_failure_categories.png
-"""
 import csv
 import math
 from pathlib import Path
@@ -38,7 +13,7 @@ RUNS_DIR = Path("outputs/WP4/runs")
 OUT_DIR = Path("outputs/WP4")
 FIG_DIR = OUT_DIR / "figures"
 
-ORDER = ["A", "C", "D", "E", "W", "F", "B", "G"]   # change the order here; the counts depend on it
+ORDER = ["A", "C", "D", "E", "W", "F", "B", "G"]
 EVENT_GAPS = OUT_DIR / "event_gaps.csv"
 NAMES = {"A": "no event data", "B": "outside map coverage", "C": "retrieval", "D": "no pose",
          "E": "confident wrong pose", "W": "weak wrong pose", "F": "near miss", "G": "other"}
@@ -49,8 +24,6 @@ CONFIDENT_INLIERS, WRONG_CM = 50, 10.0
 NEAR_CM, NEAR_DEG = 10.0, 10.0
 EVENT_GAP_MS = 5.0
 
-# method label -> (oracle run suffix, realistic run suffix or None, event window key or None for RGB)
-# run name = condition prefix + suffix
 METHODS = [
     ("RGB", "wp2_rgb_oracle_spmap", "wp2_rgb_netvlad_spmap", None),
     ("E2VID 40 ms", "wp2_e2vid_40ms_s4_oracle_spmap", "wp2_e2vid_40ms_s4_netvlad_spmap", "40ms"),
@@ -137,10 +110,10 @@ def main():
     FIG_DIR.mkdir(parents=True, exist_ok=True)
 
     event_gaps = load_event_gaps()
-    failures, counts = [], []   # counts: (condition, method, retrieval, n, {cat: count})
+    failures, counts = [], []
     for cond, prefix in CONDITIONS.items():
         for label, oracle_suffix, realistic_suffix, window_key in METHODS:
-            if "5 ms" in label and cond == "dark":   # the 5 ms runs exist for light queries only
+            if "5 ms" in label and cond == "dark":
                 continue
             is_event = not label.startswith("RGB")
             oracle = load_run(prefix + oracle_suffix, col_cfg)
@@ -174,13 +147,11 @@ def main():
     if not counts:
         raise SystemExit("No runs found in outputs/WP4/runs/. Run summarize first.")
 
-    # failures.csv
     with open(OUT_DIR / "failures.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=list(failures[0].keys()) if failures else ["run"])
         w.writeheader()
         w.writerows(failures)
 
-    # failure_counts.md
     head = ["condition", "method", "retrieval", "n", "failed"] + [f"{c} {NAMES[c]}" for c in ORDER] + \
            ["of failed: far from map"]
     lines = ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
@@ -190,7 +161,6 @@ def main():
     order_note = "Category order: " + " > ".join(f"{c} {NAMES[c]}" for c in ORDER)
     (OUT_DIR / "failure_counts.md").write_text(order_note + "\n\n" + "\n".join(lines) + "\n", encoding="utf-8")
 
-    # failure_examples.csv: per condition and category, the failed query with the median position error
     examples = []
     for cond in CONDITIONS:
         for c in ORDER:
@@ -206,7 +176,6 @@ def main():
             w.writeheader()
             w.writerows(examples)
 
-    # figure: stacked failure counts, light and dark side by side, oracle | realistic
     main_methods = [m[0] for m in METHODS if m[2] is not None]
     fig, axes = plt.subplots(1, 2, figsize=(13, 4.6), sharey=True)
     width = 0.38
@@ -223,12 +192,15 @@ def main():
                         ax.bar(x, v, width * 0.92, bottom=bottom, color=COLORS[c], edgecolor="white", linewidth=0.6,
                                hatch="///" if cond == "dark" else None)
                     bottom += v
-                ax.text(x, bottom + 3, f"{bottom}", ha="center", va="bottom", fontsize=7.5, color="#444444")
+                far = match[0].get("far", 0)
+                label_txt = f"{bottom}\n{100 * far / bottom:.0f}% far" if (bottom and far) else f"{bottom}"
+                ax.text(x, bottom + 3, label_txt, ha="center", va="bottom", fontsize=7, color="#444444")
                 ax.text(x, -14, cond[0].upper(), ha="center", va="top", fontsize=8, color="#555555")
         ax.set_xticks(range(len(main_methods)))
         ax.set_xticklabels(main_methods, fontsize=8.5)
         ax.tick_params(axis="x", pad=16)
         ax.set_title(f"{retrieval} retrieval   (L = light, D = dark, 300 queries each)")
+        ax.set_ylim(0, 345)
         ax.grid(True, axis="y", color="#e6e6e6", linewidth=0.8)
         ax.set_axisbelow(True)
         for side in ("top", "right"):
@@ -239,9 +211,12 @@ def main():
     axes[0].set_ylabel("failed queries")
     from matplotlib.patches import Patch
     handles = [Patch(facecolor=COLORS[c], label=f"{c}: {NAMES[c]}") for c in ORDER]
+    fig.text(0.5, 0.005, "'% far' = share of the failed queries that are also more than 20 cm or 15° from the "
+             "nearest map image (counted separately; light queries that far still localize, see Step 6).",
+             ha="center", fontsize=7.5, color="#555555")
     fig.legend(handles=handles, loc="upper center", ncol=4, frameon=False, fontsize=8,
                bbox_to_anchor=(0.5, 1.0))
-    fig.tight_layout(rect=(0, 0, 1, 0.88))
+    fig.tight_layout(rect=(0, 0.03, 1, 0.88))
     fig.savefig(FIG_DIR / "step7_failure_categories.png", dpi=200)
     plt.close(fig)
 

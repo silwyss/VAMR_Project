@@ -4,12 +4,12 @@ Category order: A no event data > C retrieval > D no pose > E confident wrong po
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | light | RGB | oracle | 300 | 2 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 0 | 0 |
 | light | RGB | realistic | 300 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 0 |
-| light | E2VID 40 ms | oracle | 300 | 5 | 3 | 0 | 0 | 0 | 1 | 1 | 0 | 0 | 0 |
-| light | E2VID 40 ms | realistic | 300 | 17 | 4 | 11 | 0 | 0 | 0 | 2 | 0 | 0 | 0 |
-| light | E2VID 800k ev | oracle | 300 | 3 | 0 | 0 | 0 | 1 | 1 | 0 | 0 | 1 | 0 |
-| light | E2VID 800k ev | realistic | 300 | 15 | 3 | 9 | 0 | 1 | 1 | 0 | 0 | 1 | 0 |
+| light | E2VID 40 ms | oracle | 300 | 5 | 4 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 0 |
+| light | E2VID 40 ms | realistic | 300 | 17 | 5 | 11 | 0 | 0 | 0 | 1 | 0 | 0 | 0 |
+| light | E2VID 800k ev | oracle | 300 | 3 | 2 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 0 |
+| light | E2VID 800k ev | realistic | 300 | 15 | 5 | 9 | 0 | 0 | 1 | 0 | 0 | 0 | 0 |
 | light | EI-Nexus LG | oracle | 300 | 8 | 3 | 0 | 0 | 1 | 1 | 3 | 0 | 0 | 0 |
-| light | EI-Nexus LG | realistic | 300 | 15 | 4 | 6 | 0 | 1 | 1 | 3 | 0 | 0 | 0 |
+| light | EI-Nexus LG | realistic | 300 | 15 | 5 | 5 | 0 | 1 | 1 | 3 | 0 | 0 | 0 |
 | light | EI-Nexus MNN | oracle | 300 | 5 | 3 | 0 | 0 | 0 | 1 | 1 | 0 | 0 | 0 |
 | light | EI-Nexus MNN | realistic | 300 | 9 | 4 | 3 | 1 | 0 | 1 | 0 | 0 | 0 | 0 |
 | light | E2VID 5 ms | oracle | 300 | 15 | 3 | 0 | 7 | 0 | 0 | 5 | 0 | 0 | 0 |
