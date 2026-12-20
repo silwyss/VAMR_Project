@@ -35,6 +35,16 @@ python -m src.main
 ```
 
 Builds the COLMAP map into `outputs/SfM/` (`known_poses/` = map triangulated from GT poses, plus `map_frames.txt` / `query_frames.txt`).
+`src.main` does nothing if a map already exists. To rebuild it after changing the map parameters, run `python -m src.SfM.build_map` (this replaces `outputs/SfM/`).
+
+```sh
+python -m src.SfM.eval_map
+```
+
+Evaluates the map and writes `outputs/metrics.json`, `outputs/sfm_results.tex` (tables and figures for the report) and `outputs/figures/`. It also localizes the held-out RGB frames with the WP2 pipeline if those results are missing or outdated, which needs the WP2 setup below (submodules, `requirements-wp3.txt`, NVIDIA GPU).
+
+`python -m src.SfM.report_figures` then writes the column-width map figures of the report to `report/figures/`.
+
 *(On Ubuntu Linux, if `pycolmap` reports a Curl SSL error when downloading the vocabulary tree on the first run, prefix the command with `SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt`.)*
 
 ### WP2 — Event-to-Image Relocalization Baseline (E2VID + hloc)
