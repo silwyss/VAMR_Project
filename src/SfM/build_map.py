@@ -6,7 +6,8 @@ import pycolmap
 from pathlib import Path
 from scipy.spatial.transform import Rotation
 from src.models.Camera import CameraCalibration
-from src.constants import (CALIBRATION_FILE, IMAGES_DIR, SFM_CONFIG_FILE, SFM_GT_MAP, SFM_MAP, SFM_MAP_FRAMES_FILE,
+from src.constants import (CALIBRATION_FILE, IMAGES_DIR, SFM_ALIGN_RANSAC_ERROR_M, SFM_CONFIG_FILE, SFM_GT_MAP,
+                           SFM_MAP, SFM_MAP_FRAMES_FILE,
                            SFM_MAP_IMAGE_COUNT_THRESHOLD, SFM_MAP_MAX_POSITION_ERROR_M, SFM_MAP_MAX_ROTATION_ERROR_DEG,
                            SFM_MAP_POSITION_ERROR_PERCENTILE, SFM_MAP_POINT_COUNT_THRESHOLD,
                            SFM_OUTPUT_DIR, SFM_QUERY_FRAMES_FILE, SFM_ROTATION_THRESHOLD_DEG, SFM_SEQUENTIAL_OVERLAP,
@@ -150,8 +151,8 @@ def align_to_groundtruth(rec: pycolmap.Reconstruction, name_to_idx: dict, R_wc: 
                          p_wc: np.ndarray) -> tuple[pycolmap.Sim3d | None, str]:
     """Sim(3)-align `rec` IN PLACE so its camera centres match the GT positions (metres, GT world frame).
 
-    The transform is estimated from camera centres only. When the camera mostly rotates in place the
-    centres are nearly collinear and the rotation about that line is unconstrained, so the aligned
+    The transform is estimated from camera centres only (RANSAC, then least squares on the inliers).
+    When the camera mostly rotates in place the centres are nearly collinear and the rotation about that line is unconstrained, so the aligned
     orientations are checked against the GT as well before the transform is applied. The RANSAC
     alignment also tolerates outlier cameras, so a model that is only partly correct is caught by
     checking a high percentile of the position error.
@@ -159,9 +160,16 @@ def align_to_groundtruth(rec: pycolmap.Reconstruction, name_to_idx: dict, R_wc: 
     images = [im for im in rec.images.values() if im.name in name_to_idx]
     idx = np.array([name_to_idx[im.name] for im in images])
     sim3 = pycolmap.align_reconstruction_to_locations(rec, [im.name for im in images], p_wc[idx], min_common_images=3,
-                                                      ransac_options=pycolmap.RANSACOptions(max_error=0.05))
+                                                      ransac_options=pycolmap.RANSACOptions(max_error=SFM_ALIGN_RANSAC_ERROR_M))
     if sim3 is None:
         return None, 'Sim(3) alignment to the GT positions failed.'
+
+    # RANSAC returns the transform of a random minimal sample -> refine it with least squares on all inliers
+    C_model = np.stack([im.projection_center() for im in images])
+    M = sim3.matrix()
+    inliers = np.linalg.norm(C_model @ M[:, :3].T + M[:, 3] - p_wc[idx], axis=1) < SFM_ALIGN_RANSAC_ERROR_M
+    refined = pycolmap.estimate_sim3d(C_model[inliers], p_wc[idx][inliers]) if inliers.sum() >= 3 else None
+    sim3 = refined if refined is not None else sim3
 
     # orientations after the transform: R_wc_aligned = R_sim3 * R_wc_model
     R_model = Rotation.from_matrix(np.stack([im.cam_from_world().rotation.matrix() for im in images])).inv()
@@ -173,7 +181,7 @@ def align_to_groundtruth(rec: pycolmap.Reconstruction, name_to_idx: dict, R_wc: 
 
     # camera centres after the transform: C_aligned = s R C + t
     M = sim3.matrix()
-    C_aligned = np.stack([im.projection_center() for im in images]) @ M[:, :3].T + M[:, 3]
+    C_aligned = C_model @ M[:, :3].T + M[:, 3]
     pos_err = np.percentile(np.linalg.norm(C_aligned - p_wc[idx], axis=1), SFM_MAP_POSITION_ERROR_PERCENTILE)
     if pos_err > SFM_MAP_MAX_POSITION_ERROR_M:
         return None, (f'aligned camera positions disagree with the GT ({SFM_MAP_POSITION_ERROR_PERCENTILE}th percentile '

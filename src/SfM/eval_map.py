@@ -2,13 +2,13 @@
 
 Reads the existing outputs (it never rebuilds the map) and writes
     OUTPUT_DIR / metrics.json   all numbers
-    OUTPUT_DIR / tables.md      report tables (Markdown)
+    OUTPUT_DIR / sfm_results.tex  report tables + figure blocks (LaTeX, paste into the report)
     FIGURES_DIR / *.png         report figures
     SFM_OUTPUT_DIR / *.ply      point clouds for interactive inspection (Open3D, MeshLab)
 
-The pose-error helpers (pose_errors, pose_error_summary) are written to be reused
-for the hloc frame localization and the event relocalization later.
+The held-out RGB frames are localized with the WP2 pipeline first if their results are missing (localize_frames.py).
 """
+import csv
 import json
 from dataclasses import dataclass
 
@@ -21,13 +21,16 @@ from scipy.optimize import least_squares
 from scipy.spatial import cKDTree
 from scipy.spatial.transform import Rotation, Slerp
 
-from src.constants import (CALIBRATION_FILE, EVAL_FAST_MOTION_DEG_S, EVAL_MAP_CROP_RADIUS_M, EVAL_RECALL_THRESHOLDS, EVAL_RPE_DELTA,
-                           FIGURES_DIR, IMAGES_DIR, METRICS_FILE, SFM_GT_MAP, SFM_MAP_IMAGE_COUNT_THRESHOLD,
-                           SFM_MAP_POINT_COUNT_THRESHOLD, SFM_OUTPUT_DIR, SFM_ROTATION_THRESHOLD_DEG,
-                           SFM_SEQUENTIAL_OVERLAP, SFM_TRANSLATION_THRESHOLD_M, TABLES_FILE)
-from src.SfM.build_map import align_to_groundtruth, db_path, incremental_model_dirs, load_frame_split
+from src.constants import (CALIBRATION_FILE, EVAL_FAST_MOTION_DEG_S, EVAL_LOC_RUNS, EVAL_MAP_CROP_RADIUS_M,
+                           EVAL_RECALL_THRESHOLDS, EVAL_RPE_DELTA, FIGURES_DIR, IMAGES_DIR, LATEX_FILE, METRICS_FILE,
+                           SFM_CONFIG_FILE, SFM_GT_MAP, SFM_LOOP_DETECTION, SFM_MAP_IMAGE_COUNT_THRESHOLD,
+                           SFM_MAP_MAX_POSITION_ERROR_M, SFM_MAP_MAX_ROTATION_ERROR_DEG, SFM_MAP_POINT_COUNT_THRESHOLD,
+                           SFM_MAP_POSITION_ERROR_PERCENTILE, SFM_OUTPUT_DIR, SFM_ROTATION_THRESHOLD_DEG,
+                           SFM_SEQUENTIAL_OVERLAP, SFM_TRANSLATION_THRESHOLD_M)
+from src.SfM.build_map import align_to_groundtruth, db_path, incremental_model_dirs, load_frame_split, map_config
 from src.SfM.data import (correct_poses_to_cam0, interpolate_poses, load_cam0_to_cam1_transformation,
                           load_frames, load_groundtruth)
+from src.SfM.localize_frames import localize_held_out_frames, results_file
 
 
 # --------------------------------------------------------------------------------------------------
@@ -118,6 +121,7 @@ def reconstruction_stats(rec: pycolmap.Reconstruction, reproj: dict, gt: FrameGr
         mean_track_length=rec.compute_mean_track_length(),
         mean_obs_per_image=rec.compute_mean_observations_per_reg_image(),
         mean_reproj_error_px=rec.compute_mean_reprojection_error(),   # COLMAP definition (mean over points)
+        mean_obs_reproj_error_px=float(errs.mean()) if errs.size else None,   # mean over observations
         median_obs_reproj_error_px=float(np.median(errs)) if errs.size else None,
         p95_obs_reproj_error_px=float(np.percentile(errs, 95)) if errs.size else None,
         first_frame=str(gt.names[idx[0]]) if idx.size else None,
@@ -211,6 +215,39 @@ def evaluate_known_pose_map(gt: FrameGroundTruth) -> tuple[pycolmap.Reconstructi
         )
     metrics['fast_motion_threshold_deg_s'] = EVAL_FAST_MOTION_DEG_S
     return rec, reproj, metrics
+
+
+def evaluate_frame_localization(gt: FrameGroundTruth) -> list[dict]:
+    """Pose errors of the held-out RGB frames localized in the map (results of localize_frames.py).
+    The errors are computed from the estimated poses. Failed frames count as infinite errors."""
+    results = []
+    for name, retrieval, map_stride in EVAL_LOC_RUNS:
+        with open(results_file(name), newline='') as f:
+            rows = list(csv.DictReader(f))
+
+        def columns(*keys):
+            return np.array([[float(r[k]) for k in keys] for r in rows])
+
+        names = [r['query'] for r in rows]
+        ok = np.array([r['success'] == 'True' for r in rows])
+        pos_err, rot_err = np.full(len(rows), np.inf), np.full(len(rows), np.inf)
+        pos_err[ok], rot_err[ok] = pose_errors(
+            [n for n, o in zip(names, ok) if o], Rotation.from_quat(columns('est_qx', 'est_qy', 'est_qz', 'est_qw')[ok]),
+            columns('est_x', 'est_y', 'est_z')[ok], gt)
+
+        gap = columns('map_gap_cm', 'map_gap_deg')
+        fast = gt.ang_speed[gt.idx(names)] >= EVAL_FAST_MOTION_DEG_S
+        run = dict(name=name, retrieval=retrieval, map_stride=map_stride,
+                   median_gap_to_keyframe_m=float(np.median(gap[:, 0]) / 100),
+                   median_gap_to_keyframe_deg=float(np.median(gap[:, 1])))
+        for label, mask in (('all', np.ones(len(rows), bool)), ('slow', ~fast), ('fast', fast)):
+            p, r = pos_err[mask], rot_err[mask]
+            run[label] = dict(
+                n=int(mask.sum()), num_failed=int((~ok[mask]).sum()),
+                pos_median_m=float(np.median(p)), rot_median_deg=float(np.median(r)),
+                recall={_recall_key(m, d): float(np.mean((p < m) & (r < d))) for m, d in EVAL_RECALL_THRESHOLDS})
+        results.append(run)
+    return results
 
 
 def compare_point_clouds(rec: pycolmap.Reconstruction, reference: pycolmap.Reconstruction) -> dict:
@@ -523,69 +560,206 @@ def _recall_key(m: float, d: float) -> str:
     return f'{m * 100:g}cm_{d:g}deg'
 
 
-def _fmt(v, spec='.2f', scale=1.0) -> str:
-    return '-' if v is None else format(v * scale, spec)
+_DEG = r'$^\circ$'
 
 
-def _md_table(headers: list, rows: list) -> str:
-    lines = ['| ' + ' | '.join(headers) + ' |', '|' + '|'.join('---' for _ in headers) + '|']
-    lines += ['| ' + ' | '.join(str(c) for c in row) + ' |' for row in rows]
-    return '\n'.join(lines)
+def _tex(s) -> str:
+    """Escape LaTeX special characters in plain text."""
+    repl = {'\\': r'\textbackslash{}', '&': r'\&', '%': r'\%', '$': r'\$', '#': r'\#', '_': r'\_',
+            '{': r'\{', '}': r'\}', '~': r'\textasciitilde{}', '^': r'\textasciicircum{}'}
+    return ''.join(repl.get(c, c) for c in str(s))
 
 
-def build_tables(metrics: dict) -> str:
+def _tnum(v, spec='.2f', scale=1.0) -> str:
+    return '--' if v is None else format(v * scale, spec)
+
+
+def _frame_number(name) -> str:
+    return '--' if name is None else str(int(str(name).rsplit('_', 1)[-1].split('.')[0]))
+
+
+def _short_status(status: str) -> str:
+    if status == 'ok':
+        return 'aligned'
+    for key, short in (('too small', 'too small'), ('orientation', 'rejected (orient.)'),
+                       ('position', 'rejected (pos.)')):
+        if key in status:
+            return short
+    return 'rejected'
+
+
+def _latex_table(label: str, caption: str, colspec: str, header: list, rows: list, wide: bool = False) -> str:
+    body = [r'\toprule', ' & '.join(header) + r' \\', r'\midrule']
+    body += [' & '.join(str(c) for c in row) + r' \\' for row in rows]
+    body += [r'\bottomrule']
+    tabular = '\n'.join([rf'\begin{{tabular}}{{{colspec}}}', *body, r'\end{tabular}'])
+    if wide:
+        tabular = rf'\resizebox{{\linewidth}}{{!}}{{%' + '\n' + tabular + '\n}'
+    return '\n'.join([r'\begin{table}[tbp]', r'\centering', rf'\caption{{{caption}}}', rf'\label{{{label}}}',
+                      tabular, r'\end{table}', ''])
+
+
+def _latex_figure(label: str, caption: str, filename: str, figure_dir: str, width: str = r'\linewidth') -> str:
+    return '\n'.join([r'\begin{figure}[tbp]', r'\centering',
+                      rf'\includegraphics[width={width}]{{{figure_dir}/{filename}}}',
+                      rf'\caption{{{caption}}}', rf'\label{{{label}}}', r'\end{figure}', ''])
+
+
+def build_latex(metrics: dict, figure_dir: str = 'figures') -> str:
+    """LaTeX snippet with all tables and figures of the map evaluation, ready to paste into the report."""
     s, known, cons = metrics['setup'], metrics['known_pose_map'], metrics['groundtruth_consistency']
-    out = ['# SfM map evaluation\n', '## Setup\n', _md_table(['Item', 'Value'], [
-        ['Frames (valid GT)', f"{s['num_frames']} ({s['num_valid_frames']})"],
-        ['Duration', f"{s['duration_s']:.1f} s"],
-        ['GT rate', f"{s['gt_rate_hz']:.0f} Hz"],
-        ['Calibration', s['calibration']],
-        ['Keyframe selection', f"{s['keyframe_translation_m'] * 100:g} cm / {s['keyframe_rotation_deg']:g} deg"],
-        ['Keyframes / held-out frames', f"{s['num_keyframes']} / {s['num_held_out']}"],
-        ['COLMAP', s['colmap']],
-    ])]
+    models = metrics['incremental_models']
+    aligned = [m for m in models if m['status'] == 'ok']
+    best = max(aligned, key=lambda m: m['num_images']) if aligned else None
+    fast = known['fast_motion_threshold_deg_s']
+    out = ['% ' + '=' * 98,
+           '% SfM map evaluation - generated by src/SfM/eval_map.py. Do not edit by hand: re-run the evaluation',
+           '% and paste the new version. Numbers in the captions are filled in automatically.',
+           '%',
+           '% Preamble:   \\usepackage{booktabs}  % \\toprule, \\midrule, \\bottomrule',
+           '%             \\usepackage{graphicx}  % \\includegraphics, \\resizebox',
+           f'% Figures:    upload outputs/figures/*.png into a folder "{figure_dir}/" of the Overleaf project.',
+           '% ' + '=' * 98, '']
 
+    # --- setup ------------------------------------------------------------------------------------
+    out.append(_latex_table(
+        'tab:sfm-setup', 'Dataset and mapping setup.', r'@{}lp{0.62\linewidth}@{}', ['Item', 'Value'], [
+            ['Frames (with GT)', f"{s['num_frames']} ({s['num_valid_frames']}), 640$\\times$480"],
+            ['Duration / GT rate', f"{s['duration_s']:.1f}\\,s / {s['gt_rate_hz']:.0f}\\,Hz"],
+            ['Calibration', _tex(s['calibration'])],
+            ['Keyframe selection', f"new keyframe after {s['keyframe_translation_m'] * 100:g}\\,cm or "
+                                   f"{s['keyframe_rotation_deg']:g}{_DEG} of motion"],
+            ['Keyframes / held-out', f"{s['num_keyframes']} / {s['num_held_out']}"],
+            ['COLMAP', _tex(s['colmap'])],
+        ]))
+
+    # --- incremental models: structure ------------------------------------------------------------
+    rows = [[m['model'], _short_status(m['status']), m['num_images'], f"{m['registered_fraction'] * 100:.1f}",
+             f"{_frame_number(m['first_frame'])}--{_frame_number(m['last_frame'])}", m['num_points3D'],
+             _tnum(m['mean_track_length']), _tnum(m['mean_reproj_error_px'])] for m in models]
+    out.append(_latex_table(
+        'tab:sfm-models',
+        'Models of the incremental COLMAP reconstruction. A model is discarded if it has fewer than '
+        f'{SFM_MAP_IMAGE_COUNT_THRESHOLD} images or {SFM_MAP_POINT_COUNT_THRESHOLD} points (too small), or if after the '
+        f'Sim(3) alignment its median orientation error exceeds {SFM_MAP_MAX_ROTATION_ERROR_DEG:g}{_DEG} (orient.) or its '
+        f'{SFM_MAP_POSITION_ERROR_PERCENTILE}th-percentile position error exceeds '
+        f'{SFM_MAP_MAX_POSITION_ERROR_M * 100:g}\\,cm (pos.).',
+        'clcrcrrr', ['Model', 'Status', 'Images', 'Reg.\\ [\\%]', 'Frames', 'Points', 'Track len.', 'Reproj.\\ [px]'],
+        rows, wide=True))
+
+    # --- incremental models: accuracy -------------------------------------------------------------
     recall_keys = [_recall_key(m, d) for m, d in EVAL_RECALL_THRESHOLDS]
     rows = []
-    for m in metrics['incremental_models']:
-        a = m.get('absolute', {})
-        rows.append([m['model'], m['status'], m['num_images'], f"{m['registered_fraction'] * 100:.1f}%",
-                     f"{m['first_frame']} - {m['last_frame']}", m['num_points3D'],
-                     _fmt(m['mean_track_length']), _fmt(m['mean_reproj_error_px']),
-                     _fmt(m.get('sim3_scale'), '.3f'), _fmt(a.get('ate_rmse_m'), '.2f', 100),
-                     _fmt(a.get('pos_median_m'), '.2f', 100), _fmt(a.get('rot_median_deg')),
-                     _fmt(m.get('rpe', {}).get('rot_mean_deg')), _fmt(m.get('rpe', {}).get('trans_mean_m'), '.2f', 100)]
-                    + [_fmt(a.get('recall', {}).get(k), '.1f', 100) for k in recall_keys])
-    out += ['\n## Incremental SfM models (aligned with Sim(3) to the GT)\n', _md_table(
-        ['Model', 'Status', 'Images', 'Reg. %', 'Frames', 'Points', 'Track len.', 'Reproj. [px]', 'Scale',
-         'ATE RMSE [cm]', 'Pos. med. [cm]', 'Rot. med. [deg]', f'RPE rot [deg] (d={EVAL_RPE_DELTA})',
-         f'RPE trans [cm] (d={EVAL_RPE_DELTA})'] + [f'Recall {k} [%]' for k in recall_keys], rows)]
+    for m in aligned:
+        a, rpe = m['absolute'], m['rpe']
+        rows.append([m['model'], _tnum(m['sim3_scale'], '.3f'), _tnum(a['ate_rmse_m'], '.2f', 100),
+                     _tnum(a['pos_median_m'], '.2f', 100), _tnum(a['rot_median_deg']),
+                     _tnum(rpe['rot_mean_deg']), _tnum(rpe['trans_mean_m'], '.2f', 100)]
+                    + [_tnum(a['recall'][k], '.1f', 100) for k in recall_keys])
+    recall_header = [f"{m * 100:g}\\,cm/{d:g}{_DEG}" for m, d in EVAL_RECALL_THRESHOLDS]
+    out.append(_latex_table(
+        'tab:sfm-accuracy',
+        'Pose accuracy of the aligned incremental models against the ground truth: absolute trajectory error (ATE), '
+        f'median position and orientation errors, relative pose error (RPE) over {EVAL_RPE_DELTA} keyframes, and the '
+        'share of keyframes within the given position and orientation error.',
+        'c' + 'r' * (6 + len(recall_keys)),
+        ['Model', 'Scale', 'ATE [cm]', 'Pos.\\ med.\\ [cm]', f'Rot.\\ med.\\ [{_DEG}]', f'RPE rot.\\ [{_DEG}]',
+         'RPE trans.\\ [cm]'] + [f'Recall {h} [\\%]' for h in recall_header],
+        rows, wide=True))
 
-    rows = [['all', known['num_images'], known['num_points3D'], _fmt(known['mean_obs_per_image'], '.0f'),
-             _fmt(known['mean_track_length']), _fmt(known['mean_reproj_error_px']),
-             _fmt(known['median_obs_reproj_error_px']), _fmt(known['p95_obs_reproj_error_px'])]]
-    for label in ('slow', 'fast'):
+    # --- known-pose map ---------------------------------------------------------------------------
+    rows = [['all', known['num_images'], known['num_points3D'], _tnum(known['mean_obs_per_image'], '.0f'),
+             _tnum(known['mean_track_length']), _tnum(known['mean_obs_reproj_error_px']),
+             _tnum(known['median_obs_reproj_error_px']), _tnum(known['p95_obs_reproj_error_px'])]]
+    for label, cmp in (('slow', '<'), ('fast', '\\geq')):
         k = known[f'{label}_motion']
-        rows.append([f"{label} (< / >= {known['fast_motion_threshold_deg_s']:g} deg/s)", k['num_images'], '-',
-                     _fmt(k['mean_obs_per_image'], '.0f'), '-', _fmt(k['mean_obs_reproj_error_px']),
-                     _fmt(k['median_obs_reproj_error_px']), '-'])
-    out += ['\n## Known-pose map (triangulated with fixed GT poses)\n', _md_table(
-        ['Subset', 'Images', 'Points', 'Obs./image', 'Track len.', 'Mean reproj. [px]', 'Median reproj. [px]',
-         'P95 reproj. [px]'], rows)]
+        rows.append([f"{label} (${cmp} {fast:g}^\\circ$/s)", k['num_images'], '--', _tnum(k['mean_obs_per_image'], '.0f'),
+                     '--', _tnum(k['mean_obs_reproj_error_px']), _tnum(k['median_obs_reproj_error_px']), '--'])
+    out.append(_latex_table(
+        'tab:sfm-known-poses',
+        'Map triangulated from all keyframes with the camera poses fixed to the ground truth, split by the angular '
+        'speed of the camera. Reprojection errors are computed per observation.',
+        'lrrrrrrr', ['Subset', 'Images', 'Points', 'Obs./image', 'Track len.', 'Mean [px]', 'Median [px]', 'P95 [px]'],
+        rows, wide=True))
 
-    rows = [[f'model {k}', v['num_points'], _fmt(v['median_nn_dist_m'], '.2f', 100), _fmt(v['mean_nn_dist_m'], '.2f', 100),
-             _fmt(v['p90_nn_dist_m'], '.2f', 100)] for k, v in metrics['map_comparison'].items()]
-    out += ['\n## Map comparison (aligned SfM points -> nearest known-pose map point)\n', _md_table(
-        ['Map', 'Points', 'Median [cm]', 'Mean [cm]', 'P90 [cm]'], rows)]
+    # --- localization of the held-out frames ------------------------------------------------------
+    loc = metrics['frame_localization']
+    rows = []
+    for i, run in enumerate(loc):
+        for subset in ('all', 'slow', 'fast') if i == 0 else ('all',):
+            r = run[subset]
+            rows.append(['all' if run['map_stride'] == 1 else f"every {run['map_stride']}th",
+                         {'netvlad': 'NetVLAD', 'oracle': 'oracle'}[run['retrieval']], subset, r['n'],
+                         _tnum(r['pos_median_m'], '.2f', 100), _tnum(r['rot_median_deg'])]
+                        + [_tnum(r['recall'][k], '.1f', 100) for k in recall_keys] + [r['num_failed']])
+    sparse = max(loc, key=lambda r: r['map_stride'])
+    out.append(_latex_table(
+        'tab:sfm-localization',
+        'Localization of held-out RGB frames in the map, the upper reference for the event relocalization. The frames '
+        'are evenly spaced over the sequence and localized with SuperPoint, LightGlue and PnP with RANSAC against the '
+        'three best keyframes, which are retrieved with NetVLAD or taken from the ground truth (oracle). The map '
+        'consists of SuperPoint points triangulated from the keyframes with their ground-truth poses. Slow and fast '
+        f"motion are separated at {fast:g}{_DEG}/s. The median distance to the closest keyframe is "
+        f"{loc[0]['median_gap_to_keyframe_m'] * 100:.1f}\\,cm/{loc[0]['median_gap_to_keyframe_deg']:.1f}{_DEG} with all "
+        f"keyframes and {sparse['median_gap_to_keyframe_m'] * 100:.1f}\\,cm/"
+        f"{sparse['median_gap_to_keyframe_deg']:.1f}{_DEG} with every {sparse['map_stride']}th keyframe. Frames that "
+        'could not be localized (failed) count as infinite errors.',
+        'lllrrr' + 'r' * len(recall_keys) + 'r',
+        ['Keyframes', 'Retrieval', 'Motion', 'Frames', 'Pos.\\ med.\\ [cm]', f'Rot.\\ med.\\ [{_DEG}]']
+        + [f'Recall {h} [\\%]' for h in recall_header] + ['Failed'],
+        rows, wide=True))
 
-    rows = [[g, _fmt(v['uncorrected_deg'], '.3f'), _fmt(v['corrected_deg'], '.3f')]
+    # --- map comparison ---------------------------------------------------------------------------
+    rows = [[k, v['num_points'], _tnum(v['median_nn_dist_m'], '.2f', 100), _tnum(v['mean_nn_dist_m'], '.2f', 100),
+             _tnum(v['p90_nn_dist_m'], '.2f', 100)] for k, v in metrics['map_comparison'].items()]
+    out.append(_latex_table(
+        'tab:sfm-map-comparison',
+        'Distance from each point of an aligned incremental model to the nearest point of the known-pose map.',
+        'crrrr', ['Model', 'Points', 'Median [cm]', 'Mean [cm]', 'P90 [cm]'], rows))
+
+    # --- ground-truth consistency -----------------------------------------------------------------
+    rows = [[g, _tnum(v['uncorrected_deg'], '.3f'), _tnum(v['corrected_deg'], '.3f')]
             for g, v in cons['rel_rot_error_by_gap'].items()]
-    out += ['\n## Ground-truth consistency (relative rotations GT vs SfM)\n', _md_table(
-        ['Keyframe gap', 'GT as RGB pose [deg]', 'GT as event-camera pose [deg]'], rows),
-        f"\n- Fitted constant rotation offset GT -> SfM: {cons['fitted_offset_deg']:.2f} deg "
-        f"(R_cam1_cam0 from calibration: {cons['R_cam1_cam0_deg']:.2f} deg; difference "
-        f"{cons['fitted_vs_R_cam1_cam0_deg']:.2f} deg, vs. inverse {cons['fitted_vs_R_cam0_cam1_deg']:.2f} deg)",
-        f"- Best camera-mocap time offset: {cons['best_time_offset_ms']:+.1f} ms\n"]
+    out.append(_latex_table(
+        'tab:sfm-gt-consistency',
+        'Mean difference between the relative rotations of the incremental SfM model and of the ground truth, '
+        'interpreting the ground truth as the pose of the RGB camera or of the event camera. A constant rotation '
+        f"fitted between ground truth and SfM measures {cons['fitted_offset_deg']:.2f}{_DEG} and differs by "
+        f"{cons['fitted_vs_R_cam1_cam0_deg']:.2f}{_DEG} from the calibrated event-to-RGB rotation "
+        f"({cons['R_cam1_cam0_deg']:.2f}{_DEG}), but by {cons['fitted_vs_R_cam0_cam1_deg']:.2f}{_DEG} from its inverse. "
+        f"The best camera--mocap time offset is ${cons['best_time_offset_ms']:+.1f}$\\,ms.",
+        'crr', ['Keyframe gap', f'GT as RGB pose [{_DEG}]', f'GT as event-camera pose [{_DEG}]'], rows))
+
+    # --- figures ----------------------------------------------------------------------------------
+    best_txt = (f"Model {best['model']} is aligned with an ATE of {best['absolute']['ate_rmse_m'] * 100:.2f}\\,cm."
+                if best else '')
+    out += [
+        _latex_figure('fig:sfm-timeline',
+                      'Camera angular speed (top), SIFT keypoints per keyframe (middle) and the incremental model that '
+                      'registered each keyframe (bottom). During fast rotations the frames are motion-blurred, the number '
+                      'of keypoints drops and the reconstruction breaks into several models.',
+                      'timeline.png', figure_dir),
+        _latex_figure('fig:sfm-overview',
+                      'Known-pose map (grey) with the ground-truth trajectory and the aligned incremental models, in 3D '
+                      f'and from above. {best_txt}', 'overview_3d.png', figure_dir),
+        _latex_figure('fig:sfm-map',
+                      f"Known-pose map ({known['num_points3D']} points) in its original colours, cropped to the scene "
+                      f'centre (within {EVAL_MAP_CROP_RADIUS_M:g}\\,m).', 'map_known_poses.png', figure_dir),
+        _latex_figure('fig:sfm-pose-errors',
+                      'Position and orientation error of the aligned incremental models over time.',
+                      'pose_errors_over_time.png', figure_dir),
+        _latex_figure('fig:sfm-reprojection',
+                      'Reprojection error per observation of the known-pose map (ground-truth poses fixed) and of the '
+                      'incremental model (poses optimised by bundle adjustment).',
+                      'reprojection_error_hist.png', figure_dir, width=r'0.8\linewidth'),
+        _latex_figure('fig:sfm-example-frames',
+                      'Keyframes with the most (left) and fewest (right) SIFT keypoints.',
+                      'example_frames.png', figure_dir),
+        _latex_figure('fig:sfm-gt-consistency',
+                      'Left: relative-rotation difference between SfM and ground truth for both interpretations of the '
+                      'ground truth. Right: the same error as a function of a time offset added to the frame timestamps.',
+                      'gt_consistency.png', figure_dir),
+    ]
     return '\n'.join(out)
 
 
@@ -607,9 +781,12 @@ def _save(fig: plt.Figure, name: str):
 
 
 def evaluate_map():
-    """Compute all map metrics, write metrics.json + tables.md and the figures. Requires build_map() to have run."""
+    """Compute all map metrics, write metrics.json + sfm_results.tex and the figures. Requires build_map() to have run."""
     if not db_path.is_file() or not SFM_GT_MAP.is_dir():
         raise FileNotFoundError('No map found - run build_map() first.')
+    if not SFM_CONFIG_FILE.is_file() or json.loads(SFM_CONFIG_FILE.read_text()) != map_config():
+        raise RuntimeError('The map was built with other parameters - run `python -m src.SfM.build_map` first.')
+    localize_held_out_frames()
     FIGURES_DIR.mkdir(parents=True, exist_ok=True)
 
     gt = load_frame_groundtruth()
@@ -630,16 +807,18 @@ def evaluate_map():
             calibration=f'{CALIBRATION_FILE.parent.name} (OPENCV model, intrinsics fixed); GT converted from event to RGB camera',
             keyframe_translation_m=SFM_TRANSLATION_THRESHOLD_M, keyframe_rotation_deg=SFM_ROTATION_THRESHOLD_DEG,
             num_keyframes=len(keypoints), num_held_out=len(held_out),
-            colmap=f'SIFT, sequential matching (overlap {SFM_SEQUENTIAL_OVERLAP}), incremental mapping, no intrinsics refinement',
+            colmap=f'SIFT, sequential matching (overlap {SFM_SEQUENTIAL_OVERLAP})'
+                   f'{" with loop detection" if SFM_LOOP_DETECTION else ""}, incremental mapping, no intrinsics refinement',
         ),
         incremental_models=[m.metrics for m in models],
         known_pose_map=known_metrics,
+        frame_localization=evaluate_frame_localization(gt),
         map_comparison={m.name: compare_point_clouds(m.rec, known_rec) for m in aligned},
         groundtruth_consistency=groundtruth_consistency(largest.rec),
     )
 
     METRICS_FILE.write_text(json.dumps(metrics, indent=2, default=_json_default))
-    TABLES_FILE.write_text(build_tables(metrics), encoding='utf-8')
+    LATEX_FILE.write_text(build_latex(metrics, figure_dir=FIGURES_DIR.name), encoding='utf-8')
 
     _save(plot_overview(gt, known_rec, models), 'overview_3d.png')
     _save(plot_timeline(gt, keypoints, models), 'timeline.png')
@@ -654,7 +833,7 @@ def evaluate_map():
     for m in aligned:
         m.rec.export_PLY(SFM_OUTPUT_DIR / f'model_{m.name}_aligned.ply')
 
-    print(f'Wrote {METRICS_FILE}, {TABLES_FILE} and figures to {FIGURES_DIR}')
+    print(f'Wrote {METRICS_FILE}, {LATEX_FILE} and figures to {FIGURES_DIR}')
     return metrics
 
 
