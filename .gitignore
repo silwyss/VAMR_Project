@@ -220,4 +220,10 @@ __marimo__/
 .streamlit/secrets.toml
 
 Dataset/
-outputs/
+outputs/*
+!outputs/WP4/
+
+Dataset_Dark/
+Dataset_08/
+
+docs/
