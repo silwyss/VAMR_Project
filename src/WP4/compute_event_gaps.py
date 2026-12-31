@@ -9,7 +9,7 @@ RUNS_DIR = Path("outputs/WP4/runs")
 OUT = Path("outputs/WP4/event_gaps.csv")
 CONDITIONS = {
     "light": ("light300_wp2_rgb_oracle_spmap", Path("Dataset")),
-    "dark": ("dark300_wp2_rgb_oracle_spmap", Path("Dataset_Dark")),
+    "dark": ("dark300_wp2_rgb_oracle_spmap", Path("Dataset_Dark"))
 }
 WINDOWS = {"40ms": {"duration_ms": 40.0}, "5ms": {"duration_ms": 5.0}, "800kev": {"num_events": 800_000}}
 
@@ -44,8 +44,7 @@ def main():
                         start = t_end_us - int(kw["duration_ms"] * 1000) if "duration_ms" in kw else t[0]
                         edges = np.concatenate([[start], t, [t_end_us]])
                         max_gap_ms = float(np.diff(edges).max() / 1000.0)
-                    rows.append({"condition": cond, "query": query, "window": key, "num_events": n,
-                                 "max_event_gap_ms": max_gap_ms})
+                    rows.append({"condition": cond, "query": query, "window": key, "num_events": n, "max_event_gap_ms": max_gap_ms})
                 if (i + 1) % 50 == 0:
                     print(f"  {cond}: {i + 1}/{len(queries)}")
     OUT.parent.mkdir(parents=True, exist_ok=True)
@@ -55,8 +54,7 @@ def main():
         w.writerows(rows)
     empty = np.mean([r["num_events"] == 0 for r in rows]) if rows else 0
     if empty > 0.5:
-        print("WARNING: most windows are empty - the query time (t_s * 1e6) probably doesn't match the event "
-              "timestamps' unit or origin. Check how run_localization computes t_end_us.")
+        print("WARNING: most windows are empty - the query time (t_s * 1e6) probably doesn't match the event timestamps' unit or origin. Check how run_localization computes t_end_us.")
     gaps = np.array([r["max_event_gap_ms"] for r in rows])
     print(f"{len(rows)} windows -> {OUT}. Windows with a gap over 5 ms: {(gaps > 5).sum()}")
 

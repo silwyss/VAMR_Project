@@ -15,10 +15,8 @@ FIG_DIR = OUT_DIR / "figures"
 
 ORDER = ["A", "C", "D", "E", "W", "F", "B", "G"]
 EVENT_GAPS = OUT_DIR / "event_gaps.csv"
-NAMES = {"A": "no event data", "B": "outside map coverage", "C": "retrieval", "D": "no pose",
-         "E": "confident wrong pose", "W": "weak wrong pose", "F": "near miss", "G": "other"}
-COLORS = {"A": "#257de0", "B": "#f47230", "C": "#00b894", "D": "#f2a600", "E": "#ee7fac", "W": "#6a4ce2", "F": "#008a17",
-          "G": "#9c9c9c"}
+NAMES = {"A": "no event data", "B": "outside map coverage", "C": "retrieval", "D": "no pose", "E": "confident wrong pose", "W": "weak wrong pose", "F": "near miss", "G": "other"}
+COLORS = {"A": "#257de0", "B": "#f47230", "C": "#00b894", "D": "#f2a600", "E": "#ee7fac", "W": "#6a4ce2", "F": "#008a17", "G": "#9c9c9c"}
 GAP_CM, GAP_DEG = 20.0, 15.0
 CONFIDENT_INLIERS, WRONG_CM = 50, 10.0
 NEAR_CM, NEAR_DEG = 10.0, 10.0
@@ -34,8 +32,7 @@ METHODS = [
     ("EI-Nexus LG 5 ms", "E1_events_5ms_MVSEC_SP_LG_spmap", None, "5ms"),
 ]
 CONDITIONS = {"light": "light300_", "dark": "dark300_"}
-POS_CANDIDATES = [("pos_err_cm", 1), ("err_pos_cm", 1), ("t_err_cm", 1), ("pos_err_m", 100),
-                  ("err_pos_m", 100), ("t_err_m", 100), ("err_t_m", 100)]
+POS_CANDIDATES = [("pos_err_cm", 1), ("err_pos_cm", 1), ("t_err_cm", 1), ("pos_err_m", 100), ("err_pos_m", 100), ("t_err_m", 100), ("err_t_m", 100)]
 ROT_CANDIDATES = ["rot_err_deg", "err_rot_deg", "r_err_deg", "err_r_deg"]
 
 
@@ -68,7 +65,7 @@ def load_run(name, col_cfg):
             "pos_cm": p if math.isfinite(p) else math.inf, "rot_deg": q if math.isfinite(q) else math.inf,
             "inliers": num(r.get("num_inliers")), "events": num(r.get("num_events")),
             "speed": num(r.get("speed_deg_s")), "gap_cm": num(r.get("map_gap_cm")),
-            "gap_deg": num(r.get("map_gap_deg")), "event_gap_ms": num(r.get("max_event_gap_ms")),
+            "gap_deg": num(r.get("map_gap_deg")), "event_gap_ms": num(r.get("max_event_gap_ms"))
         }
     return out
 
@@ -136,12 +133,12 @@ def main():
                     cat_count[c] += 1
                     cat_count["far"] = cat_count.get("far", 0) + far_from_map(q)
                     failures.append({"run": run, "condition": cond, "method": label, "retrieval": retrieval,
-                                     "query": query, "category": c, "category_name": NAMES[c],
-                                     "pos_err_cm": q["pos_cm"], "rot_err_deg": q["rot_deg"],
-                                     "num_inliers": q["inliers"], "num_events": q["events"],
-                                     "speed_deg_s": q["speed"], "map_gap_cm": q["gap_cm"],
-                                     "map_gap_deg": q["gap_deg"], "max_event_gap_ms": q["event_gap_ms"],
-                                     "far_from_map": far_from_map(q)})
+                                    "query": query, "category": c, "category_name": NAMES[c],
+                                    "pos_err_cm": q["pos_cm"], "rot_err_deg": q["rot_deg"],
+                                    "num_inliers": q["inliers"], "num_events": q["events"],
+                                    "speed_deg_s": q["speed"], "map_gap_cm": q["gap_cm"],
+                                    "map_gap_deg": q["gap_deg"], "max_event_gap_ms": q["event_gap_ms"],
+                                    "far_from_map": far_from_map(q)})
                 counts.append((cond, label, retrieval, len(data), cat_count))
 
     if not counts:
@@ -152,12 +149,10 @@ def main():
         w.writeheader()
         w.writerows(failures)
 
-    head = ["condition", "method", "retrieval", "n", "failed"] + [f"{c} {NAMES[c]}" for c in ORDER] + \
-           ["of failed: far from map"]
+    head = ["condition", "method", "retrieval", "n", "failed"] + [f"{c} {NAMES[c]}" for c in ORDER] + ["of failed: far from map"]
     lines = ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
     for cond, label, retrieval, n, cc in counts:
-        lines.append("| " + " | ".join([cond, label, retrieval, str(n), str(sum(cc[c] for c in ORDER))] +
-                                       [str(cc[c]) for c in ORDER] + [str(cc.get("far", 0))]) + " |")
+        lines.append("| " + " | ".join([cond, label, retrieval, str(n), str(sum(cc[c] for c in ORDER))] + [str(cc[c]) for c in ORDER] + [str(cc.get("far", 0))]) + " |")
     order_note = "Category order: " + " > ".join(f"{c} {NAMES[c]}" for c in ORDER)
     (OUT_DIR / "failure_counts.md").write_text(order_note + "\n\n" + "\n".join(lines) + "\n", encoding="utf-8")
 
@@ -189,8 +184,7 @@ def main():
                 for c in ORDER:
                     v = match[0][c]
                     if v:
-                        ax.bar(x, v, width * 0.92, bottom=bottom, color=COLORS[c], edgecolor="white", linewidth=0.6,
-                               hatch="///" if cond == "dark" else None)
+                        ax.bar(x, v, width * 0.92, bottom=bottom, color=COLORS[c], edgecolor="white", linewidth=0.6, hatch="///" if cond == "dark" else None)
                     bottom += v
                 far = match[0].get("far", 0)
                 label_txt = f"{bottom}\n{100 * far / bottom:.0f}% far" if (bottom and far) else f"{bottom}"
@@ -211,19 +205,15 @@ def main():
     axes[0].set_ylabel("failed queries")
     from matplotlib.patches import Patch
     handles = [Patch(facecolor=COLORS[c], label=f"{c}: {NAMES[c]}") for c in ORDER]
-    fig.text(0.5, 0.005, "'% far' = share of the failed queries that are also more than 20 cm or 15° from the "
-             "nearest map image (counted separately; light queries that far still localize, see Step 6).",
-             ha="center", fontsize=7.5, color="#555555")
-    fig.legend(handles=handles, loc="upper center", ncol=4, frameon=False, fontsize=8,
-               bbox_to_anchor=(0.5, 1.0))
+    fig.text(0.5, 0.005, "'% far' = share of the failed queries that are also more than 20 cm or 15° from the nearest map image (counted separately; light queries that far still localize, see the illumination results).", ha="center", fontsize=7.5, color="#555555")
+    fig.legend(handles=handles, loc="upper center", ncol=4, frameon=False, fontsize=8, bbox_to_anchor=(0.5, 1.0))
     fig.tight_layout(rect=(0, 0.03, 1, 0.88))
-    fig.savefig(FIG_DIR / "step7_failure_categories.png", dpi=200)
+    fig.savefig(FIG_DIR / "7_failure_categories.png", dpi=200)
     plt.close(fig)
 
     print(order_note)
     print("\n".join(lines))
-    print(f"\n{len(failures)} failed queries -> {OUT_DIR / 'failures.csv'}, failure_counts.md, failure_examples.csv,"
-          f" figures/step7_failure_categories.png")
+    print(f"\n{len(failures)} failed queries -> {OUT_DIR / 'failures.csv'}, failure_counts.md, failure_examples.csv, figures/7_failure_categories.png")
 
 
 if __name__ == "__main__":

@@ -12,18 +12,13 @@ FIG_DIR = Path("outputs/WP4/figures")
 
 WINDOWS = [40.0, 5.0]
 PANELS = {
-    "wp2_e2vid": ("WP2 E2VID: recurrent steps", "#519ced", "#1757ac",
-                  ["E2VID, 1 steps", "E2VID, 2 steps", "E2VID, 4 steps", "E2VID, 8 steps"]),
-    "wp3_events": ("WP3 EI-Nexus: variant and time binning", "#f7924f", "#b8480f",
-                   ["MVSEC_SP_LG", "MVSEC_SP_MNN", "EC_SP_MNN", "MVSEC_SP_LG + rank-time"]),
+    "wp2_e2vid": ("WP2 E2VID: recurrent steps", "#519ced", "#1757ac", ["E2VID, 1 steps", "E2VID, 2 steps", "E2VID, 4 steps", "E2VID, 8 steps"]),
+    "wp3_events": ("WP3 EI-Nexus: variant and time binning", "#f7924f", "#b8480f", ["MVSEC_SP_LG", "MVSEC_SP_MNN", "EC_SP_MNN", "MVSEC_SP_LG + rank-time"])
 }
 REFERENCE = {"E2VID, 4 steps", "MVSEC_SP_LG"}
-NICE = {"E2VID, 1 steps": "1 step", "E2VID, 2 steps": "2 steps", "E2VID, 4 steps": "4 steps",
-        "E2VID, 8 steps": "8 steps", "MVSEC_SP_LG": "MVSEC, LG", "MVSEC_SP_MNN": "MVSEC, MNN",
-        "EC_SP_MNN": "EC, MNN", "MVSEC_SP_LG + rank-time": "MVSEC, LG\n+ rank-time"}
+NICE = {"E2VID, 1 steps": "1 step", "E2VID, 2 steps": "2 steps", "E2VID, 4 steps": "4 steps", "E2VID, 8 steps": "8 steps", "MVSEC_SP_LG": "MVSEC, LG", "MVSEC_SP_MNN": "MVSEC, MNN", "EC_SP_MNN": "EC, MNN", "MVSEC_SP_LG + rank-time": "MVSEC, LG\n+ rank-time"}
 ALLOWED_ARGS = {"mode", "window-ms", "e2vid-steps", "variant", "rank-time", "retrieval", "map"}
-TEXT_COLS = {"name", "method", "representation", "e2vid_steps", "variant", "rank_time",
-             "retrieval", "window_type", "query_dataset", "tags", "args"}
+TEXT_COLS = {"name", "method", "representation", "e2vid_steps", "variant", "rank_time", "retrieval", "window_type", "query_dataset", "tags", "args"}
 
 
 def load_summary(path):
@@ -39,7 +34,7 @@ def load_summary(path):
     return rows
 
 
-def is_step4_run(r):
+def is_representation_run(r):
     a = json.loads(r["args"])
     return (r["method"] in PANELS and r["retrieval"] == "oracle" and r["window_type"] == "time"
             and r["window_value"] in WINDOWS and r["query_dataset"] == "Dataset"
@@ -52,19 +47,16 @@ def bar_panel(ax, rows, method, ycol, ylabel, ylim=None):
     width = 0.38
     for j, (win, color) in enumerate(zip(WINDOWS, (light, dark))):
         for i, rep in enumerate(reps):
-            match = [r for r in rows if r["method"] == method and r["representation"] == rep
-                     and r["window_value"] == win]
+            match = [r for r in rows if r["method"] == method and r["representation"] == rep and r["window_value"] == win]
             if not match:
                 continue
             v = match[0][ycol]
             x = i + (j - 0.5) * width
             if math.isfinite(v):
-                ax.bar(x, v, width * 0.92, color=color, edgecolor="white", linewidth=0.8,
-                       hatch="///" if j == 1 else None, label=f"{win:g} ms" if i == 0 else None)
+                ax.bar(x, v, width * 0.92, color=color, edgecolor="white", linewidth=0.8, hatch="///" if j == 1 else None, label=f"{win:g} ms" if i == 0 else None)
                 ax.text(x, v, f"{v:.2f}", ha="center", va="bottom", fontsize=7.5, color="#444444")
             else:
-                ax.text(x, (ylim or ax.get_ylim())[1] * 0.02, "n/a", ha="center", va="bottom",
-                        fontsize=7.5, color="#444444")
+                ax.text(x, (ylim or ax.get_ylim())[1] * 0.02, "n/a", ha="center", va="bottom", fontsize=7.5, color="#444444")
     ax.set_xticks(range(len(reps)))
     ax.set_xticklabels([NICE.get(r, r) + ("\n(reference)" if r in REFERENCE else "") for r in reps], fontsize=8.5)
     ax.set_ylabel(ylabel)
@@ -84,9 +76,9 @@ def bar_panel(ax, rows, method, ycol, ylabel, ylim=None):
 
 
 def main():
-    rows = [r for r in load_summary(SUMMARY) if is_step4_run(r)]
+    rows = [r for r in load_summary(SUMMARY) if is_representation_run(r)]
     if not rows:
-        raise SystemExit("No Step 4 runs in the summary yet (run summarize first).")
+        raise SystemExit("No representation runs in the summary yet (run summarize first).")
     FIG_DIR.mkdir(parents=True, exist_ok=True)
     plt.rcParams.update({"font.size": 10, "axes.titlesize": 11})
     recall_col = [c for c in rows[0] if c.startswith("recall_") and "speed" not in c][1]  # recall_5cm
@@ -99,8 +91,8 @@ def main():
         bar_panel(axes[0][c], rows, method, recall_col, "recall @ 5 cm / 5°", ylim=(0, 1.3))
         bar_panel(axes[1][c], rows, method, "median_pos_cm", "median position error [cm]", ylim=(0, err_top))
     fig.tight_layout()
-    fig.savefig(FIG_DIR / "step4_representation.png", dpi=200)
-    print(f"Figure written to {FIG_DIR / 'step4_representation.png'}")
+    fig.savefig(FIG_DIR / "4_representation.png", dpi=200)
+    print(f"Figure written to {FIG_DIR / '4_representation.png'}")
 
 
 if __name__ == "__main__":

@@ -13,7 +13,7 @@ FIG_DIR = Path("outputs/WP4/figures")
 
 METHODS = {  
     "wp2_e2vid": ("WP2 E2VID", "#257de0", "o"),
-    "wp3_events": ("WP3 EI-Nexus", "#f47230", "^"),
+    "wp3_events": ("WP3 EI-Nexus", "#f47230", "^")
 }
 REALISTIC = {"wp2_e2vid": "netvlad", "wp3_events": "einexus"}
 WINDOW_AXES = {"time": "window length [ms]", "count": "window size [k events]"}
@@ -21,7 +21,6 @@ ALLOWED_ARGS = {"mode", "window-ms", "window-events", "e2vid-steps", "retrieval"
 
 
 def load_summary(path):
-    """summary.csv -> list of dicts; numbers converted to float (empty -> nan)."""
     with open(path, newline="", encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
     text_cols = {"name", "method", "retrieval", "window_type", "query_dataset", "tags", "args"}
@@ -68,9 +67,7 @@ def lines(ax, rows, ycol, window_type, retrievals=("oracle", "realistic")):
     for method, (label, color, marker) in METHODS.items():
         for mode in retrievals:
             ret = "oracle" if mode == "oracle" else REALISTIC[method]
-            d = sorted((r for r in rows if r["method"] == method and r["retrieval"] == ret
-                        and r["window_type"] == window_type and not math.isnan(r.get(ycol, math.nan))),
-                       key=lambda r: r["window_value"])
+            d = sorted((r for r in rows if r["method"] == method and r["retrieval"] == ret and r["window_type"] == window_type and not math.isnan(r.get(ycol, math.nan))), key=lambda r: r["window_value"])
             if not d:
                 continue
             ax.plot([r["window_value"] for r in d], [r[ycol] for r in d], color=color, marker=marker,
@@ -93,7 +90,7 @@ def main():
     main_col = [c for c in columns if c.startswith("recall_") and "speed" not in c][1]  # recall_5cm
     window_types = [t for t in ("time", "count") if any(r["window_type"] == t for r in rows)]
 
-    # 1) recall@5cm vs window length
+    # recall@5cm vs window length
     fig, axes = plt.subplots(1, len(window_types), figsize=(5 * len(window_types), 3.8), squeeze=False)
     for ax, wt in zip(axes[0], window_types):
         lines(ax, rows, main_col, wt)
@@ -103,14 +100,13 @@ def main():
         ax.set_title("Fixed-time windows" if wt == "time" else "Fixed-count windows")
     axes[0][0].legend(frameon=False, fontsize=8, loc="lower right")
     fig.tight_layout()
-    fig.savefig(FIG_DIR / "step3_recall_vs_window.png", dpi=200)
+    fig.savefig(FIG_DIR / "3_recall_vs_window.png", dpi=200)
 
-    # 2) the same, split by speed bin (oracle retrieval only)
+    # the same, split by speed bin
     prefix = f"{main_col}_speed_"
     bins = [c[len(prefix):] for c in columns if c.startswith(prefix)]
     if bins:
-        fig, axes = plt.subplots(len(window_types), len(bins), figsize=(3.2 * len(bins), 3.0 * len(window_types)),
-                                 squeeze=False, sharey=True)
+        fig, axes = plt.subplots(len(window_types), len(bins), figsize=(3.2 * len(bins), 3.0 * len(window_types)), squeeze=False, sharey=True)
         for r_i, wt in enumerate(window_types):
             for c_i, b in enumerate(bins):
                 ax = axes[r_i][c_i]
@@ -122,9 +118,9 @@ def main():
                 ax.set_title(f"{b} °/s  (n = {int(ns[0]) if ns else 0})")
         axes[0][0].legend(frameon=False, fontsize=8, loc="lower right")
         fig.tight_layout()
-        fig.savefig(FIG_DIR / "step3_recall_vs_window_by_speed.png", dpi=200)
+        fig.savefig(FIG_DIR / "3_recall_vs_window_by_speed.png", dpi=200)
 
-    # 3) median position error vs window length
+    # median position error vs window length
     max_err = max((r["median_pos_cm"] for r in err_rows), default=5)
     fig, axes = plt.subplots(1, len(window_types), figsize=(5 * len(window_types), 3.8), squeeze=False)
     for ax, wt in zip(axes[0], window_types):
@@ -137,9 +133,9 @@ def main():
         ax.set_title("Fixed-time windows" if wt == "time" else "Fixed-count windows")
     axes[0][0].legend(frameon=False, fontsize=8, loc="upper right")
     fig.tight_layout()
-    fig.savefig(FIG_DIR / "step3_error_vs_window.png", dpi=200)
+    fig.savefig(FIG_DIR / "3_error_vs_window.png", dpi=200)
 
-    print(f"Figures written to {FIG_DIR}/step3_*.png")
+    print(f"Figures written to {FIG_DIR}/3_*.png")
 
 
 if __name__ == "__main__":

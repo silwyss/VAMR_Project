@@ -83,33 +83,48 @@ Once matching WP3 (`src.WP3.run_localization --mode events ...`) runs are presen
 python -m src.WP2.compare_wp2_wp3
 ```
 
-### WP4 — Robustness and Failure Analysis (`outputs/WP4/`)
+### WP4: Robustness and Failure Analysis (`outputs/WP4/`)
 
-All WP4 runs are listed in `src/WP4/runs.yaml`. Each run writes its per-query results to `outputs/WP2/localization/<run>/` or `outputs/WP3/localization/<run>/`, and the WP4 scripts collect them into `outputs/WP4/`. Needs `Dataset/`, `Dataset_Dark/` and the WP1-WP3 outputs above. Running every localization takes several hours on a GPU.
+WP4 tests localization under different event windows, representations, camera speeds and lighting.
+All runs are defined in `src/WP4/runs.yaml`.
 
-1. **Run the localizations** (skips runs that already have `results.csv`):
-   ```sh
-   python -m src.WP4.run_all # everything
-   python -m src.WP4.run_all --dry-run # list what would run
-   python -m src.WP4.run_all --tag step5 # one step only
-   python -m src.WP4.run_all --only <run-name> --force
-   ```
-2. **Collect the results** into `outputs/WP4/summary.csv`, `summary.md` and `runs/`:
-   ```sh
-   python -m src.WP4.summarize
-   ```
-3. **Robustness figures:**
-   ```sh
-   python -m src.WP4.plot_windows_length # Step 3: window length
-   python -m src.WP4.plot_step4 # Step 4: E2VID steps, matcher
-   python -m src.WP4.plot_step5 # Step 5: fast motion
-   python -m src.WP4.plot_step6 # Step 6: illumination (dark)
-   ```
-4. **Failure analysis** (Step 7):
-   ```sh
-   python -m src.WP4.compute_event_gaps # largest event pause per query window
-   python -m src.WP4.classify_failures # failure causes A-G
-   python -m src.WP4.plot_failure_examples --report 0 1 3 7 12 # example gallery
-   ```
+**Quick start** (rebuilds tables and figures from the committed results; no GPU or dataset needed):
 
-To regenerate WP4 figures and tables **without** re-running the localizations, run steps 2-4 on the committed `outputs/WP4/runs/*.csv`. Step 2 needs the localization folders, so skip it in that case.
+```sh
+python -m src.WP4.reproduce --from-csv
+```
+
+**Full reproduction** (all localization runs):
+
+```sh
+python -m src.WP4.reproduce             # add --dry-run to list the stages first
+```
+
+The full run needs the WP1 map, the SuperPoint map, and these EDS sequences, each with `times.txt` set up as in [Dataset](#dataset):
+
+| Folder | Sequence | Used for |
+|---|---|---|
+| `Dataset/` | `01_peanuts_light` | map and queries |
+| `Dataset_Dark/` | `00_peanuts_dark` | illumination |
+
+To run only one group of experiments:
+
+```sh
+python -m src.WP4.run_all --tag fast_motion   # or window_length, representation, illumination
+```
+
+#### Results and commands
+
+| Result | Command (`python -m ...`) | Output |
+|---|---|---|
+| Summary table of all runs | `src.WP4.summarize` | `outputs/WP4/summary.md`, `summary.csv` |
+| Window length | `src.WP4.plot_windows_length` | `figures/3_*.png` |
+| Representation | `src.WP4.plot_representation` | `figures/4_representation.png` |
+| Fast motion | `src.WP4.plot_fast_motion` | `figures/5_*.png` |
+| Illumination | `src.WP4.plot_illumination` | `figures/6_*.png` |
+| Event-stream gaps (needs datasets) | `src.WP4.compute_event_gaps` | `event_gaps.csv` |
+| Failure causes | `src.WP4.classify_failures` | `failure_counts.md`, `figures/7_failure_categories.png` |
+| Failure examples (needs datasets) | `src.WP4.plot_failure_examples --report 0 1 3 7 12` | `failures/`, `figures/7_gallery*.png` |
+| Report figures (needs datasets) | `src.WP4.plot_report_figures` | `report/figures/wp4_*.pdf` |
+
+Paths in the last column are relative to `outputs/WP4/` unless they start with `report/`.

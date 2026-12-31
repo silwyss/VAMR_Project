@@ -1,9 +1,9 @@
 """
-    python -m src.WP4.run_all                 # run every run whose output folder doesn't exist yet
-    python -m src.WP4.run_all --dry-run       # only print the commands
-    python -m src.WP4.run_all --tag step3     # only runs with this tag (still skips existing ones)
+    python -m src.WP4.run_all # run every run whose output folder doesn't exist yet
+    python -m src.WP4.run_all --dry-run # only print the commands
+    python -m src.WP4.run_all --tag window_length # only runs with this tag (still skips existing ones)
     python -m src.WP4.run_all --only NAME ... # run only these runs (even if they exist)
-    python -m src.WP4.run_all --force         # re-run everything
+    python -m src.WP4.run_all --force # re-run everything
 """
 import argparse
 import subprocess

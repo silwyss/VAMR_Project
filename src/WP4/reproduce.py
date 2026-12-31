@@ -29,16 +29,15 @@ COMMITTED_INPUTS = [
 STAGES = [
     ("localization runs (all of runs.yaml, skips finished ones)", "src.WP4.run_all", [], True, False),
     ("summary table", "src.WP4.summarize", [], True, True),
-    ("Step 3 figures: window length", "src.WP4.plot_windows_length", [], True, True),
-    ("Step 4 figure: representation", "src.WP4.plot_step4", [], True, True),
-    ("Step 5 figures: motion speed", "src.WP4.plot_step5", [], True, True),
-    ("Step 6 figures: illumination", "src.WP4.plot_step6", [], True, True),
-    ("Step 7: event gaps (needs the event files)", "src.WP4.compute_event_gaps", [], True, False),
-    ("Step 7: failure causes + figure", "src.WP4.classify_failures", [], True, True),
-    ("Step 7: example gallery (needs datasets + E2VID)", "src.WP4.plot_failure_examples",
+    ("Figures: window length", "src.WP4.plot_windows_length", [], True, True),
+    ("Figure: representation", "src.WP4.plot_representation", [], True, True),
+    ("Figures: fast motion", "src.WP4.plot_fast_motion", [], True, True),
+    ("Figures: illumination", "src.WP4.plot_illumination", [], True, True),
+    ("Failure analysis: event gaps (needs the event files)", "src.WP4.compute_event_gaps", [], True, False),
+    ("Failure analysis: causes + figure", "src.WP4.classify_failures", [], True, True),
+    ("Failure analysis: example gallery (needs datasets + E2VID)", "src.WP4.plot_failure_examples",
      ["--report", *REPORT_GALLERY_ROWS], True, False),
 ]
-
 
 def check(items, mode):
     missing = [item for item in items if not item[0].exists()]

@@ -16,8 +16,7 @@ EX_DIR = OUT_DIR / "failures"
 FIG_DIR = OUT_DIR / "figures"
 DATASETS = {"light": Path("Dataset"), "dark": Path("Dataset_Dark")}
 MAP_IMAGES = Path("Dataset") / "images"
-NAMES = {"A": "no event data", "B": "outside map coverage", "C": "retrieval", "D": "no pose",
-         "E": "confident wrong pose", "W": "weak wrong pose", "F": "near miss", "G": "other"}
+NAMES = {"A": "no event data", "B": "outside map coverage", "C": "retrieval", "D": "no pose", "E": "confident wrong pose", "W": "weak wrong pose", "F": "near miss", "G": "other"}
 
 
 def read_csv(path):
@@ -61,7 +60,6 @@ def load_image(path):
 
 
 def sized_call(fn, ev, w, h, **kw):
-    """The repo's functions take size=(w, h) or (h, w); try both and keep the one that matches the frame."""
     for size in ((w, h), (h, w)):
         try:
             img = np.asarray(fn(ev, size, **kw))
@@ -111,8 +109,7 @@ class Renderer:
 def show(ax, img, title):
     ax.axis("off")
     if img is None:
-        ax.text(0.5, 0.5, "not available", ha="center", va="center", fontsize=8, color="#666666",
-                transform=ax.transAxes)
+        ax.text(0.5, 0.5, "not available", ha="center", va="center", fontsize=8, color="#666666", transform=ax.transAxes)
     else:
         ax.imshow(img, cmap="gray" if np.ndim(img) == 2 else None)
     ax.set_title(title, fontsize=8)
@@ -134,8 +131,7 @@ def gallery(rendered, path, dpi=130):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--report", nargs="+", type=int, default=None,
-                        help="row numbers (file prefixes) for a compact report gallery")
+    parser.add_argument("--report", nargs="+", type=int, default=None, help="row numbers (file prefixes) for a compact report gallery")
     args = parser.parse_args()
     EX_DIR.mkdir(parents=True, exist_ok=True)
     for old in EX_DIR.glob("*.png"):
@@ -172,8 +168,7 @@ def main():
         keyframe = (info.get("keyframes") or "").split()[0] if info.get("keyframes") else None
         wkw, wlabel = window_kwargs(ex["method"])
         rgb_img, ev_img, recon, kf, n_ev = renderer.panels(ex["condition"], ex["query"], t_s, wkw, keyframe)
-        imgs = [(rgb_img, f"{ex['condition']} RGB {ex['query']}"), (ev_img, f"events, {wlabel} ({n_ev // 1000}k)"),
-                (recon, "E2VID reconstruction"), (kf, f"map keyframe {keyframe or '-'}")]
+        imgs = [(rgb_img, f"{ex['condition']} RGB {ex['query']}"), (ev_img, f"events, {wlabel} ({n_ev // 1000}k)"), (recon, "E2VID reconstruction"), (kf, f"map keyframe {keyframe or '-'}")]
         rendered.append((f"[{i:02d}] {ex['title']}", imgs))
         fig, axes = plt.subplots(1, 4, figsize=(13, 2.9))
         for ax, (img, t) in zip(axes, imgs):
@@ -184,18 +179,17 @@ def main():
         plt.close(fig)
         print(f"[{i + 1}/{len(rows)}] {ex['title']}")
 
-    gallery(rendered, FIG_DIR / "step7_gallery.png")
+    gallery(rendered, FIG_DIR / "7_gallery.png")
     if args.report:
         chosen = [r for r in rendered if int(r[0][1:3]) in args.report]
         if chosen:
-            gallery(chosen, FIG_DIR / "step7_gallery_report.png", dpi=200)
+            gallery(chosen, FIG_DIR / "7_gallery_report.png", dpi=200)
 
     if contrast:
         info = run_rows(contrast["run"])[contrast["query"]]
         t_s = float(info["t_s"])
         rgb_img, ev_none, rec_none, _, n_none = renderer.panels("dark", contrast["query"], t_s, {"duration_ms": 40.0}, None)
-        _, ev_gate, rec_gate, _, n_gate = renderer.panels("dark", contrast["query"], t_s, {"duration_ms": 40.0}, None,
-                                                         gate=True)
+        _, ev_gate, rec_gate, _, n_gate = renderer.panels("dark", contrast["query"], t_s, {"duration_ms": 40.0}, None, gate=True)
         fig, axes = plt.subplots(1, 5, figsize=(16, 2.9))
         for ax, (img, t) in zip(axes, [(rgb_img, "dark RGB frame"), (ev_none, f"events, no filter ({n_none // 1000}k)"),
                                        (ev_gate, f"events, gate filter ({n_gate // 1000}k)"),
@@ -203,11 +197,11 @@ def main():
             show(ax, img, t)
         fig.suptitle(f"100 Hz lamp flicker, dark query {contrast['query']} (40 ms window)", fontsize=9)
         fig.tight_layout()
-        fig.savefig(FIG_DIR / "step7_flicker_example.png", dpi=150)
+        fig.savefig(FIG_DIR / "7_flicker_example.png", dpi=150)
         plt.close(fig)
 
     renderer.close()
-    print(f"\n{len(rendered)} examples -> {EX_DIR}/, {FIG_DIR / 'step7_gallery.png'}, step7_flicker_example.png")
+    print(f"\n{len(rendered)} examples -> {EX_DIR}/, {FIG_DIR / '7_gallery.png'}, 7_flicker_example.png")
 
 
 if __name__ == "__main__":
